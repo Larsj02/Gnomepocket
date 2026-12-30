@@ -1,0 +1,3 @@
+[env]
+# The fake game of GnomeLink loads our copy of its Lua files, seen from core/
+GNOMELINK_LUA = "../addon/GnomeDS/GnomeLink"

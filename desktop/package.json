@@ -1,0 +1,6 @@
+{
+  "name": "gnomepocket",
+  "private": true,
+  "scripts": { "build": "tauri build" },
+  "devDependencies": { "@tauri-apps/cli": "2.13.1" }
+}

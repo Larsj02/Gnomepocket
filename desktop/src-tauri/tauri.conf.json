@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Gnome Pocket",
+  "mainBinaryName": "Gnomepocket",
+  "identifier": "io.github.larsj02.gnomepocket",
+  "build": { "frontendDist": "../ui", "beforeBuildCommand": "cargo build --release -p pocket-emulator" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main", "title": "Gnome Pocket", "width": 440, "height": 660, "minWidth": 400, "minHeight": 480,
+        "maximizable": false, "decorations": false, "shadow": true, "visible": false, "theme": "Light", "backgroundColor": "#ffffff"
+      }
+    ],
+    "security": { "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ipc: http://ipc.localhost" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "shortDescription": "Your own DS games in World of Warcraft",
+    "resources": {
+      "../../target/release/pocket-emulator.exe": "pocket-emulator.exe",
+      "../../vendor/melondsds_libretro.dll": "melondsds_libretro.dll",
+      "../../vendor/melondsds-LICENSE.txt": "melondsds-LICENSE.txt",
+      "../../vendor/games/Delve.nds": "games/Delve.nds",
+      "../../vendor/games/Delve-LICENSE.txt": "games/Delve-LICENSE.txt",
+      "../../art/OFL.txt": "Archivo-OFL.txt",
+      "../../LICENSE": "LICENSE.txt"
+    },
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["English"], "installerIcon": "icons/icon.ico" } }
+  }
+}

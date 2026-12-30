@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Gnome Pocket: Play your own DS games in World of Warcraft</title>
+<meta name="description" content="Play your own Nintendo DS games in a window in World of Warcraft. Free and open source.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e0142a">
+<meta property="og:title" content="Gnome Pocket"><meta property="og:description" content="Play your own Nintendo DS games in a window in World of Warcraft."><meta property="og:image" content="https://gnomepocket.hybridlogic.tech/card.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{--c:#e0142a;--on:#fff;--ink:#17181b;--bg:#f0f0ee;--mid:#6a6c70;--line:#cfcfcb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:var(--bg);color:var(--ink);font:17px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,dl,dd{margin:0}h1,h2,h3{font-weight:650;font-stretch:112%;letter-spacing:-.022em;line-height:1.04;text-wrap:balance}
+h2{font-size:clamp(28px,4.4vw,42px)}p{max-width:58ch}svg{display:block}
+.w{padding-inline:max(5vw,20px)}.w>*{max-width:1180px;margin-inline:auto}
+.sec{padding-block:clamp(52px,8vw,110px)}.sec>p{margin-top:10px;color:var(--mid)}
+/* the device */
+.dev{container-type:inline-size;width:100%;--d:color-mix(in srgb,var(--c) 80%,#000);--dd:color-mix(in srgb,var(--c) 55%,#000);--l:color-mix(in srgb,var(--c) 80%,#fff);filter:drop-shadow(0 26px 30px #0000004d) drop-shadow(0 3px 3px #00000040)}
+.half{position:relative;background:var(--c);display:grid;grid-template-columns:19.500cqw 1fr 19.500cqw;align-items:center}
+.half.a{height:56.500cqw;border-radius:5cqw 5cqw 1.4cqw 1.4cqw;box-shadow:inset 0 .5cqw 0 -.1cqw var(--l),inset 0 -.5cqw 0 var(--d)}
+.half.z{height:58.500cqw;border-radius:1.4cqw 1.4cqw 5cqw 5cqw;box-shadow:inset 0 .4cqw 0 -.1cqw var(--l),inset 0 -.9cqw 0 var(--d)}
+.hinge{height:4.2cqw;margin:-.3cqw 3cqw;display:grid;grid-template-columns:12cqw 1fr 12cqw;gap:.5cqw}.hinge i{background:linear-gradient(var(--d),var(--c) 35%,var(--dd));border-radius:.5cqw}
+.scr{position:relative;aspect-ratio:4/3;background:#0b0b0d;border-radius:.8cqw;box-shadow:0 0 0 1.5cqw #141518,0 0 0 1.8cqw var(--dd);overflow:hidden}
+.pic{width:100%;height:100%;background:url(delve.png) 0 0/100% 200%;image-rendering:pixelated}.z .pic{background-position:0 100%}
+.spk{justify-self:center;width:7cqw;height:9cqw;background:repeating-linear-gradient(90deg,var(--dd) 0 .7cqw,#0000 .7cqw 2.1cqw)}
+.pad{position:relative;justify-self:center;width:13.500cqw;height:13.500cqw;margin-top:-9cqw}.pad::before,.pad::after{content:"";position:absolute;background:#24262b;border-radius:.8cqw;box-shadow:0 .5cqw 0 #0e0f11}.pad::before{inset:4.500cqw 0}.pad::after{inset:0 4.500cqw;box-shadow:none;background:linear-gradient(#2d3036,#24262b 30%)}
+.but{position:relative;justify-self:center;width:14.500cqw;height:14.500cqw;margin-top:-9cqw}.but b{position:absolute;width:5.200cqw;height:5.200cqw;border-radius:50%;background:#24262b;box-shadow:0 .5cqw 0 #0e0f11,inset 0 .2cqw 0 #42464e;color:#c9ccd2;font:600 2.500cqw/5.200cqw Archivo,sans-serif;text-align:center}
+.but b:nth-child(1){left:4.650cqw;top:0}.but b:nth-child(2){right:0;top:4.650cqw}.but b:nth-child(3){left:4.650cqw;bottom:0}.but b:nth-child(4){left:0;top:4.650cqw}
+.cmd{position:absolute;right:2.300cqw;bottom:4.400cqw;display:grid;gap:1.300cqw;justify-items:end}.cmd.le{right:auto;left:2.300cqw;justify-items:start}.cmd span{display:flex;align-items:center;gap:1cqw;font:600 2.350cqw/1 Archivo,sans-serif;color:var(--on)}.cmd i{width:3.600cqw;height:1.700cqw;border-radius:.5cqw;background:#24262b}
+.off{position:absolute;right:2.600cqw;top:2.600cqw;width:4.200cqw;height:4.200cqw;stroke:var(--on);stroke-width:2;opacity:.85}
+/* homepage */
+.hero{background:var(--c);color:var(--on);overflow:hidden}
+.nav{display:flex;align-items:center;gap:10px;padding-block:18px;font-weight:650;font-stretch:112%;font-size:18px;letter-spacing:-.01em}.nav svg{height:34px;width:34px}.nav a{margin-left:auto;font-weight:500;font-size:16px;font-stretch:100%;letter-spacing:0}
+.lay{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px);align-items:end;padding-block:clamp(20px,4vw,56px) clamp(48px,6vw,88px)}
+.lay h1{font-size:clamp(44px,6.200vw,84px)}.lay p{font-size:19px;margin:18px 0 28px;max-width:30ch}
+.dl{text-decoration:none;display:inline-block;background:#fff;color:var(--ink);font-weight:650;font-size:19px;padding:15px 22px;border-radius:6px}.dl+small{display:block;margin-top:12px;font-size:15px}
+@media(max-width:760px){.lay{grid-template-columns:1fr;gap:34px}.lay .dev{margin-inline:-6px;width:calc(100% + 12px)}}
+.man{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:30px 48px;list-style:none;padding:0;counter-reset:n}.man li{counter-increment:n;border-top:2px solid var(--ink);padding-top:14px}.man li::before{content:counter(n);display:block;font-size:44px;font-weight:650;font-stretch:112%;line-height:1;margin-bottom:26px}.man b{display:block;font-weight:650;font-size:20px;line-height:1.25;margin-bottom:4px}
+.qa{border-top:2px solid var(--ink)}.qa div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 40px;padding:16px 0;border-bottom:1px solid var(--line)}.qa dt{font-weight:650}@media(max-width:600px){.qa div{grid-template-columns:1fr}}
+.foot{margin-top:26px;font-size:14px;color:var(--mid)}
+a{color:inherit}a:focus-visible{outline:3px solid #0a62d0;outline-offset:4px;border-radius:3px}.hero a:focus-visible{outline-color:#fff}.dl:hover{background:#ffffffe0}.nav a{text-underline-offset:4px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="em" viewBox="0 0 64 64"><path d="M14 2h36a9 9 0 0 1 9 9v17a2.5 2.5 0 0 1-2.5 2.5h-49A2.5 2.5 0 0 1 5 28V11a9 9 0 0 1 9-9zM7.500 33.500h49A2.500 2.500 0 0 1 59 36v17a9 9 0 0 1-9 9H14a9 9 0 0 1-9-9V36a2.500 2.500 0 0 1 2.500-2.500z" style="fill:var(--case,#e0142a)"/><path d="M13 28h38v8H13z" style="fill:var(--case,#e0142a)"/>
+<rect x="12" y="7" width="40" height="18" rx="3.5" style="fill:var(--lcd,#17181b)"/>
+<rect x="21" y="39" width="22" height="17.5" rx="3" style="fill:var(--lcd,#17181b)"/><path d="M11.6 43h3v3.2h3.2v3h-3.2v3.2h-3v-3.2H8.4v-3h3.2zM46.200 48.600h4.200v4.200h-4.200zM51.400 43.400h4.200v4.200h-4.200z" style="fill:var(--pad,#fff)"/></symbol>
+<symbol id="cross" viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16"/></symbol></defs></svg>
+<header class="hero w"><nav class="nav"><svg aria-hidden="true" style="--case:var(--on);--lcd:var(--c);--pad:var(--c)"><use href="#em"/></svg>Gnome Pocket<a href="https://github.com/Larsj02/Gnomepocket">Source code</a></nav>
+<div class="lay"><div><h1>Built for flight paths.</h1><p>Play your own Nintendo DS games in a window in World of Warcraft.</p><a class="dl" href="https://gnomepocket.functions.hybridlogic.tech/get">Download for Windows</a><small>Free and open source</small></div><div class="dev" role="img" aria-label="A red handheld with the game Delve on both screens"><div class="half a"><i class="spk"></i><div class="scr"><div class="pic"></div></div><i class="spk"></i><svg class="off"><use href="#cross"/></svg></div><div class="hinge"><i></i><i></i><i></i></div><div class="half z"><div class="pad"></div><div class="scr"><div class="pic"></div></div><div class="but"><b>X</b><b>A</b><b>B</b><b>Y</b></div><div class="cmd le"><span><i></i>Games</span><span><i></i>Menu</span></div><div class="cmd"><span>Start<i></i></span><span>Select<i></i></span></div></div></div></div></header>
+<main><div class="w sec"><ol class="man"><li><b>Install the app.</b>Then restart WoW once.</li><li><b>Choose your folder.</b>The one with copies of games you own.</li><li><b>Type /pocket.</b>The keyboard plays, the mouse is the pen.</li></ol></div>
+<div class="w" style="padding-bottom:clamp(52px,8vw,110px)"><dl class="qa">
+    <div><dt>Is this allowed?</dt><dd>Blizzard has not approved it. You use it at your own risk.</dd></div>
+    <div><dt>Which versions of WoW?</dt><dd>Retail, Forever and all kinds of Classic, with the same saved games.</dd></div>
+    <div><dt>Where do I get games?</dt><dd>Make copies of cards you own. We don’t link to games.</dd></div>
+    <div><dt>Why does Windows warn me?</dt><dd>The installer has no paid signature. Click “More info”, then “Run anyway”.</dd></div>
+    <div><dt>Does the app have to stay open?</dt><dd>Yes. It runs the game, WoW only shows it.</dd></div>
+    <div><dt>The app doesn’t find the addon?</dt><dd>Turn off HDR and color filters, and keep the top left corner of WoW free.</dd></div>
+    <div><dt>What does it send?</dt><dd>Only the question for the newest version.</dd></div></dl>
+<p class="foot">The game in the picture is <a href="https://github.com/pandymic/delve-nds">Delve</a> by Michal Pandyra, free under the MIT license. It comes with the app. Not affiliated with Nintendo or Blizzard Entertainment.</p></div></main>
+</body></html>

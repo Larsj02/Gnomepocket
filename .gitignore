@@ -1,0 +1,5 @@
+target/
+vendor/
+roms/
+node_modules/
+desktop/src-tauri/gen/

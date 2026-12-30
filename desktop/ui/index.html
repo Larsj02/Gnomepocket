@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Gnome Pocket</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <svg width="0" height="0" class="defs" aria-hidden="true"><symbol id="mark" viewBox="0 0 64 64">
+    <path d="M14 2h36a9 9 0 0 1 9 9v17a2.5 2.5 0 0 1-2.5 2.5h-49A2.5 2.5 0 0 1 5 28V11a9 9 0 0 1 9-9zM7.500 33.500h49A2.500 2.500 0 0 1 59 36v17a9 9 0 0 1-9 9H14a9 9 0 0 1-9-9V36a2.500 2.500 0 0 1 2.500-2.500zM13 28h38v8H13z" fill="var(--on)"/>
+    <rect x="12" y="7" width="40" height="18" rx="3.5" fill="var(--c)"/><rect x="21" y="39" width="22" height="17.5" rx="3" fill="var(--c)"/>
+    <path d="M11.600 43h3v3.200h3.200v3h-3.200v3.200h-3v-3.200H8.400v-3h3.200zM46.200 48.600h4.200v4.200h-4.200zM51.400 43.400h4.200v4.200h-4.200z" fill="var(--c)"/></symbol></svg>
+
+  <header>
+    <div id="titlebar" data-tauri-drag-region>
+      <svg id="logo" aria-hidden="true"><use href="#mark"/></svg>
+      <span data-tauri-drag-region>Gnome Pocket</span>
+      <button id="minimize" tabindex="-1" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+      <button id="close" tabindex="-1" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11"/></svg></button>
+    </div>
+    <div id="status" role="status">
+      <h1 id="headline">One moment.</h1>
+      <p id="subline"></p>
+      <button id="action" hidden></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="newer" class="row" hidden>
+      <div><h2 id="newer-title"></h2><p>Close WoW first, then it takes a few seconds.</p></div>
+      <button id="update">Update</button>
+    </section>
+    <section>
+      <div class="row">
+        <div><h2>Games</h2><p id="games-note"></p></div>
+        <button id="add">Add folder</button>
+      </div>
+      <ul id="places"></ul>
+    </section>
+    <section id="wow">
+      <div class="row">
+        <div><h2>World of Warcraft</h2><p>Your saved games are the same in all of them. Each needs about 160 MB.</p></div>
+        <button id="find">Add folder</button>
+      </div>
+      <div id="versions"></div>
+      <details id="tests"><summary>Test realms</summary><div id="test-versions"></div></details>
+    </section>
+    <section class="row">
+      <div><h2><label for="volume">Volume</label></h2><p id="sound-note" class="bad" hidden>Windows has no sound device right now.</p></div>
+      <input id="volume" type="range" min="0" max="100" step="5">
+    </section>
+    <label class="row"><span>Keep running next to the clock</span><input id="tray" type="checkbox" role="switch"></label>
+    <label class="row"><span>Start with Windows</span><input id="autostart" type="checkbox" role="switch"></label>
+    <label class="row"><span>Update automatically</span><input id="updates" type="checkbox" role="switch"></label>
+    <p id="problem" class="bad" role="alert" hidden></p>
+    <footer>
+      <button id="saves" class="link">Saved games</button>
+      <button id="about" class="link">About</button>
+      <span id="version"></span>
+    </footer>
+  </main>
+
+  <dialog id="notice" aria-labelledby="notice-title">
+    <h2 id="notice-title">Before you play</h2>
+    <p>Blizzard has not approved this app. Their terms forbid programs they haven't allowed, so you use it at your own risk.</p>
+    <p>It never touches the game itself: it reads a thin line of colored squares from your screen and puts pictures into the addon folder. It never presses keys in WoW.</p>
+    <p>Only play copies of games you own. Your games stay on this PC.</p>
+    <p class="small">Gnome Pocket is free software under the GPL 3.0. The emulator inside is melonDS DS. The game Delve is by Michal Pandyra, under the MIT license. Not affiliated with Nintendo or Blizzard Entertainment.</p>
+    <button id="accept" autofocus>I understand</button>
+  </dialog>
+</body>
+</html>

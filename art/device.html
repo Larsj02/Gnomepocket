@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- The device as in the approved look, without what the game draws itself. tools/art.py takes pictures of it. -->
+<html><head><meta charset="utf-8"><style>
+:root{--c:#fff}*{box-sizing:border-box;margin:0}body{width:840px;background:none}
+.dev{container-type:inline-size;width:840px;--d:color-mix(in srgb,var(--c) 80%,#000);--dd:color-mix(in srgb,var(--c) 55%,#000);--l:color-mix(in srgb,var(--c) 80%,#fff)}
+.half{position:relative;background:var(--c);display:grid;grid-template-columns:19.500cqw 1fr 19.500cqw;align-items:center}
+.half.a{height:56.500cqw;border-radius:5cqw 5cqw 1.4cqw 1.4cqw;box-shadow:inset 0 .5cqw 0 -.1cqw var(--l),inset 0 -.5cqw 0 var(--d)}
+.half.z{height:58.300cqw;border-radius:1.4cqw 1.4cqw 5cqw 5cqw;box-shadow:inset 0 .4cqw 0 -.1cqw var(--l),inset 0 -.9cqw 0 var(--d)}
+.hinge{height:4.2cqw;margin:-.3cqw 3cqw;display:grid;grid-template-columns:12cqw 1fr 12cqw;gap:.5cqw}.hinge i{background:linear-gradient(var(--d),var(--c) 35%,var(--dd));border-radius:.5cqw}
+.scr{position:relative;aspect-ratio:4/3;border-radius:.8cqw;box-shadow:0 0 0 1.5cqw #141518,0 0 0 1.8cqw var(--dd)}
+.spk{justify-self:center;width:7cqw;height:9cqw;background:repeating-linear-gradient(90deg,var(--dd) 0 .7cqw,#0000 .7cqw 2.1cqw)}
+.pad{position:relative;justify-self:center;width:13.500cqw;height:13.500cqw;margin-top:-9cqw}.pad::before,.pad::after{content:"";position:absolute;background:#24262b;border-radius:.8cqw;box-shadow:0 .5cqw 0 #0e0f11}.pad::before{inset:4.500cqw 0}.pad::after{inset:0 4.500cqw;box-shadow:none;background:linear-gradient(#2d3036,#24262b 30%)}
+.but{position:relative;justify-self:center;width:14.500cqw;height:14.500cqw;margin-top:-9cqw}.but b{position:absolute;width:5.200cqw;height:5.200cqw;border-radius:50%;background:#24262b;box-shadow:0 .5cqw 0 #0e0f11,inset 0 .2cqw 0 #42464e;color:#c9ccd2;font:600 2.500cqw/5.200cqw Archivo,sans-serif;text-align:center}
+.but b:nth-child(1){left:4.650cqw;top:0}.but b:nth-child(2){right:0;top:4.650cqw}.but b:nth-child(3){left:4.650cqw;bottom:0}.but b:nth-child(4){left:0;top:4.650cqw}
+.cmd{position:absolute;right:2.300cqw;bottom:4.400cqw;display:grid;gap:1.300cqw;justify-items:end}.cmd.le{right:auto;left:2.300cqw;justify-items:start}.cmd span{display:flex;align-items:center;gap:1cqw;font:600 2.350cqw/1 Archivo,sans-serif;height:2.35cqw}.cmd i{width:3.600cqw;height:1.700cqw;border-radius:.5cqw;background:#24262b}
+.lid{display:none;position:relative;height:58.300cqw;background:var(--c);border-radius:1.4cqw 1.4cqw 5cqw 5cqw;box-shadow:inset 0 .4cqw 0 -.1cqw #fff,inset 0 -.9cqw 0 #ccc,inset 0 0 0 .35cqw #ddd}
+.lid svg{position:absolute;left:44cqw;top:22cqw;width:12cqw;height:12cqw}
+</style></head><body>
+<div class="dev"><div class="half a"><i class="spk"></i><div class="scr"></div><i class="spk"></i></div><div class="hinge"><i></i><i></i><i></i></div>
+<div class="half z"><div class="pad"></div><div class="scr"></div><div class="but"><b>X</b><b>A</b><b>B</b><b>Y</b></div><div class="cmd le"><span><i></i></span><span><i></i></span></div><div class="cmd"><span><i></i></span><span><i></i></span></div></div></div>
+<div class="dev"><div class="lid"><svg viewBox="0 0 64 64"><path fill="#c4c4c4" fill-rule="evenodd" d="M14 2h36a9 9 0 0 1 9 9v17a2.5 2.5 0 0 1-2.500 2.500H51v3h5.500A2.500 2.500 0 0 1 59 36v17a9 9 0 0 1-9 9H14a9 9 0 0 1-9-9V36a2.500 2.500 0 0 1 2.500-2.500H13v-3H7.500A2.500 2.500 0 0 1 5 28V11a9 9 0 0 1 9-9zM15.500 7A3.500 3.500 0 0 0 12 10.500v11a3.500 3.500 0 0 0 3.500 3.500h33a3.500 3.500 0 0 0 3.500-3.500v-11A3.500 3.500 0 0 0 48.500 7zM24 39a3 3 0 0 0-3 3v11.500a3 3 0 0 0 3 3h16a3 3 0 0 0 3-3V42a3 3 0 0 0-3-3z"/></svg></div></div>
+<script>
+if(location.hash==="#lid"){document.querySelector(".dev").style.display="none";document.querySelector(".lid").style.display="block"}
+if(location.hash==="#black")document.documentElement.style.setProperty("--c","#000");
+if(location.hash==="#places"){const u=840/(256/.61),o=[];for(const s of [".half",".scr",".pad",".but b",".cmd i",".hinge"])document.querySelectorAll(s).forEach(e=>{const r=e.getBoundingClientRect();o.push([s,r.left/u,r.top/u,r.width/u,r.height/u].map(v=>typeof v=="number"?v.toFixed(2):v).join(" "))});document.body.textContent=o.join("\n")}
+</script></body></html>

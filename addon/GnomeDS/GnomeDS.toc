@@ -1,0 +1,22 @@
+## Interface: 120107, 120200, 16001, 11509, 20506, 50504, 38002
+## Title: Gnome Pocket
+## Notes: Play your own DS games in a window in the game. Needs the app Gnome Pocket on your PC.
+## Notes-deDE: Spiele deine eigenen DS-Spiele in einem Fenster im Spiel. Braucht die App Gnome Pocket auf deinem PC.
+## Author: Larsj02
+## Version: 0.1.0
+## X-License: GPL-3.0-or-later
+## SavedVariables: GnomepocketDB
+## IconTexture: Interface\AddOns\GnomeDS\Art\Mark
+## AddonCompartmentFunc: Gnomepocket_Toggle
+
+GnomeLink\Core.lua
+GnomeLink\Line.lua
+GnomeLink\Data.lua
+GnomeLink\Screen.lua
+Core.lua
+Input.lua
+Device.lua
+Fold.lua
+Panels.lua
+Window.lua
+Minimap.lua

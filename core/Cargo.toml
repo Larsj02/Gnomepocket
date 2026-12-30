@@ -1,0 +1,20 @@
+[package]
+name = "pocket-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+font8x8 = "0.3"
+gnomelink = { path = "../../GnomeLink/rust" }
+include_dir = "0.7"
+pocket-emulator = { path = "../emulator" }
+serde_json = "1"
+
+[dev-dependencies]
+flate2 = "1"
+minisign = "0.7"
+mlua = { version = "0.10", features = ["lua51", "vendored", "send", "serialize"] }
+tempfile = "3"

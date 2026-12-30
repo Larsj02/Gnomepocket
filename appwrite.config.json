@@ -1,0 +1,41 @@
+{
+  "projectId": "gnomepocket",
+  "projectName": "Gnome Pocket",
+  "endpoint": "https://api.hybridlogic.tech/v1",
+  "functions": [
+    {
+      "$id": "releases",
+      "name": "Releases",
+      "runtime": "node-22",
+      "execute": [
+        "any"
+      ],
+      "events": [],
+      "scopes": [],
+      "schedule": "",
+      "timeout": 30,
+      "enabled": true,
+      "logging": true,
+      "entrypoint": "src/main.js",
+      "commands": "",
+      "path": "functions/releases"
+    }
+  ],
+  "sites": [
+    {
+      "$id": "website",
+      "name": "Website",
+      "framework": "other",
+      "adapter": "static",
+      "buildRuntime": "node-22",
+      "enabled": true,
+      "logging": false,
+      "timeout": 30,
+      "installCommand": "",
+      "buildCommand": "",
+      "outputDirectory": "./",
+      "fallbackFile": "",
+      "path": "site"
+    }
+  ]
+}
