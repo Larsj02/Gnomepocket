@@ -1,108 +1,24 @@
 //! Runs the program with free homebrew games from `roms/`. They are not part of this repository.
 
+mod common;
+use common::{different, root, Player};
+use pocket_emulator::consoles::Console;
 use pocket_emulator::store::crc16;
-use pocket_emulator::wire::{self, INPUT, PICTURE, TEXT};
-use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
-use std::time::{Duration, Instant};
+use pocket_emulator::wire;
+use serde_json::json;
+use std::path::PathBuf;
 
 const TRAFFIC: &str = "Traffic_Escape_DS.nds"; // reacts to the pen
 const DELVE: &str = "delve-v2.5.1.nds"; // reacts to buttons
 
-struct Player {
-    child: Child,
-    pipe: Option<ChildStdin>,
-    news: Receiver<(u8, Vec<u8>)>,
-}
-
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
-}
-
 /// None if the game or the core is not there. Then the test says so and ends.
 fn rom(name: &str) -> Option<PathBuf> {
     let file = root().join("roms").join(name);
-    let good = file.exists() && root().join("vendor/melondsds_libretro.dll").exists();
+    let good = file.exists() && Console::of(&file).is_some_and(|console| root().join("vendor").join(console.core).exists());
     if !good {
         println!("SKIPPED: {name} or the core is missing");
     }
     good.then_some(file)
-}
-
-impl Player {
-    fn start(rom: &Path, saves: &Path) -> Player {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_pocket-emulator"))
-            .arg(root().join("vendor/melondsds_libretro.dll")).arg(rom).arg(saves).arg("0")
-            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
-        let (send, news) = mpsc::channel();
-        let mut out = child.stdout.take().unwrap();
-        std::thread::spawn(move || while let Ok(part) = wire::read(&mut out) {
-            if send.send(part).is_err() {
-                return;
-            }
-        });
-        Player { pipe: child.stdin.take(), child, news }
-    }
-
-    fn order(&mut self, text: Value) {
-        wire::write_text(self.pipe.as_mut().unwrap(), &text).unwrap();
-    }
-
-    fn input(&mut self, buttons: u16, pen: Option<(u8, u8)>) {
-        let [low, high] = buttons.to_le_bytes();
-        let (x, y) = pen.unwrap_or_default();
-        wire::write(self.pipe.as_mut().unwrap(), INPUT, &[low, high, pen.is_some() as u8, x, y]).unwrap();
-    }
-
-    /// The next message of this kind
-    fn hear(&self, is: &str) -> Value {
-        let end = Instant::now() + Duration::from_secs(10);
-        loop {
-            let (kind, content) = self.news.recv_timeout(end.saturating_duration_since(Instant::now())).unwrap_or_else(|_| panic!("no {is}"));
-            if kind == TEXT {
-                let text: Value = serde_json::from_slice(&content).unwrap();
-                if text["is"] == is {
-                    return text;
-                }
-            }
-        }
-    }
-
-    /// All pictures of the next seconds
-    fn watch(&self, seconds: f32) -> Vec<Vec<u8>> {
-        let end = Instant::now() + Duration::from_secs_f32(seconds);
-        let mut all = Vec::new();
-        while let Ok((kind, content)) = self.news.recv_timeout(end.saturating_duration_since(Instant::now())) {
-            if kind == PICTURE {
-                all.push(content);
-            }
-        }
-        all
-    }
-
-    fn end(mut self) -> i32 {
-        drop(self.pipe.take());
-        let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(5) {
-            if let Some(status) = self.child.try_wait().unwrap() {
-                return status.code().unwrap();
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        panic!("it stays behind")
-    }
-}
-
-impl Drop for Player {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-    }
-}
-
-fn different(one: &[u8], two: &[u8]) -> usize {
-    one.chunks(4).zip(two.chunks(4)).filter(|(a, b)| a[..3] != b[..3]).count()
 }
 
 #[test]
@@ -112,7 +28,7 @@ fn pictures_come_in_time_and_the_pen_works() {
     let mut player = Player::start(&rom, home.path());
     assert_eq!(player.hear("loaded")["state"], false);
     let pictures = player.watch(5.0);
-    assert!(pictures.len() > 200 && pictures.iter().all(|picture| picture.len() == 256 * 384 * 4), "{}", pictures.len());
+    assert!(pictures.len() > 200 && pictures.iter().all(|picture| wire::picture(picture).is_some_and(|(width, height, _)| (width, height) == (256, 384))), "{}", pictures.len());
     let fps = player.hear("stats")["fps"].as_f64().unwrap();
     assert!((fps - 59.8).abs() < 1.0, "{fps}");
     let menu = pictures.last().unwrap().clone();
@@ -186,4 +102,63 @@ fn nonsense_is_refused() {
         assert_eq!(player.hear("failed")["why"], why);
         assert_eq!(player.child.wait().unwrap().code(), Some(1));
     }
+}
+
+/// `size`: of the picture, `keys`: something happens after these
+fn runs(name: &str, size: (usize, usize), fps: f64, keys: &[u16]) {
+    let Some(rom) = rom(name) else { return };
+    let home = tempfile::tempdir().unwrap();
+    let odd = home.path().join("Spiel \u{e4}\u{426}"); // games lie in folders with all kinds of names
+    std::fs::create_dir_all(&odd).unwrap();
+    let file = odd.join(name);
+    std::fs::copy(rom, &file).unwrap();
+    let mut player = Player::start(&file, home.path());
+    player.hear("loaded");
+    let pictures = player.watch(3.0);
+    let speed = player.hear("stats")["fps"].as_f64().unwrap();
+    assert!((speed - fps).abs() < 1.5, "{name}: {speed} pictures per second");
+    let before = pictures.last().unwrap_or_else(|| panic!("{name}: no picture")).clone();
+    let (width, height, dots) = wire::picture(&before).unwrap();
+    assert_eq!((width, height), size, "{name}");
+    assert!(dots.chunks(4).any(|dot| dot[..3] != dots[..3]), "{name}: an empty picture");
+    let mut after = before.clone();
+    for key in keys {
+        player.input(1 << key, None);
+        player.watch(0.2);
+        player.input(0, None);
+        after = player.watch(1.2).pop().unwrap_or(after);
+    }
+    assert!(different(&before, &after) > 100, "{name}: the buttons do nothing, {}", different(&before, &after));
+    player.order(json!({"do": "pause"}));
+    player.order(json!({"do": "save"}));
+    player.hear("saved");
+    player.order(json!({"do": "restore"}));
+    player.hear("restored");
+    let saved = player.watch(0.5).pop().expect("a picture after loading");
+    player.order(json!({"do": "reset"}));
+    player.order(json!({"do": "resume"}));
+    player.watch(1.0);
+    assert_eq!(player.end(), 0, "{name}");
+    let mut player = Player::start(&file, home.path());
+    assert_eq!(player.hear("loaded")["state"], true, "{name}");
+    player.order(json!({"do": "pause"}));
+    player.order(json!({"do": "restore"}));
+    player.hear("restored");
+    let again = player.watch(0.5).pop().unwrap();
+    assert!(different(&saved, &again) < 500, "{name}: another place, {}", different(&saved, &again));
+    assert_eq!(player.end(), 0, "{name}");
+}
+
+macro_rules! games {
+    ($($test:ident: $file:literal, $size:expr, $fps:literal, $keys:expr;)*) => { $(#[test] fn $test() { runs($file, $size, $fps, &$keys) })* };
+}
+
+games! {
+    game_boy: "libbet.gb", (160, 144), 59.7, [3, 8];
+    game_boy_color: "ucity.gbc", (160, 144), 59.7, [3, 8];
+    game_boy_advance: "240p.gba", (240, 160), 59.7, [5, 8];
+    game_gear: "waternet.gg", (160, 144), 59.9, [0, 3, 6, 0];
+    master_system: "gridrider.sms", (256, 192), 59.9, [0, 8];
+    nes: "thwaite.nes", (256, 240), 60.1, [3, 8];
+    mega_drive: "breakout.md", (320, 224), 59.9, [3, 8];
 }

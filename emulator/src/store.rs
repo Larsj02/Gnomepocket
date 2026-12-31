@@ -69,11 +69,20 @@ impl Store {
         self.write(".sav", data)
     }
 
+    /// The clock on the card
+    pub fn clock(&self) -> Option<Vec<u8>> {
+        fs::read(self.file(".rtc")).ok()
+    }
+
+    pub fn write_clock(&self, data: &[u8]) -> io::Result<()> {
+        self.write(".rtc", data)
+    }
+
     pub fn has_state(&self) -> bool {
         self.file(".state").exists()
     }
 
-    /// The whole DS at one moment. Only the same version of the core can read it again.
+    /// The whole console at one moment. Only the same version of the core can read it again.
     pub fn write_state(&self, core: &str, data: &[u8]) -> io::Result<()> {
         let mut out = MAGIC.to_vec();
         out.push(core.len() as u8);
@@ -121,6 +130,8 @@ mod tests {
     fn games_with_the_same_name_stay_apart() {
         let home = tempfile::tempdir().unwrap();
         let one = Store::new(home.path(), Path::new("a/game.nds"), &[1; 0x200]).unwrap();
+        // Players have files with these names. They must be found in every later version.
+        assert_eq!(one.file(".sav").file_name().unwrap(), "game 96a88d25.sav");
         let two = Store::new(home.path(), Path::new("b/game.nds"), &[2; 0x200]).unwrap();
         one.write_card(b"one").unwrap();
         assert_eq!((one.card().as_deref(), two.card()), (Some(&b"one"[..]), None));

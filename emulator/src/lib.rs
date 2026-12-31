@@ -1,5 +1,6 @@
-//! Runs one DS game without a window. The app starts this program for each game and talks to it over stdin and stdout.
+//! Runs one game without a window. The app starts this program for each game and talks to it over stdin and stdout.
 
+pub mod consoles;
 pub mod core;
 pub mod sound;
 pub mod store;

@@ -1,12 +1,14 @@
-//! pocket-emulator <core.dll> <game.nds> <folder for saved games> <volume in percent>
+//! pocket-emulator <folder with the cores> <game> <folder for saved games> <volume in percent>
 //! Ends when stdin ends, so it never stays behind when the app is gone.
 #![windows_subsystem = "windows"]
 
+use pocket_emulator::consoles::Console;
 use pocket_emulator::core::Core;
 use pocket_emulator::sound::Sound;
-use pocket_emulator::store::{is_encrypted, is_game, Store};
+use pocket_emulator::store::Store;
 use pocket_emulator::wire::{self, INPUT, PICTURE, TEXT};
 use serde_json::{json, Value};
+use std::os::windows::io::AsHandle;
 use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Condvar, Mutex};
@@ -55,12 +57,23 @@ struct Waiting {
     writing: bool,
 }
 
+/// Our way to the app. Whatever a core prints goes nowhere, it would only be in the way there.
+fn own_pipe() -> std::fs::File {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetStdHandle(which: u32, handle: *mut std::ffi::c_void) -> i32;
+    }
+    let pipe = std::io::stdout().as_handle().try_clone_to_owned().expect("a pipe to the app");
+    unsafe { SetStdHandle(-11i32 as u32, std::ptr::null_mut()) };
+    pipe.into()
+}
+
 impl Out {
     fn start() -> Out {
         let out = Out::default();
         let own = out.clone();
+        let mut pipe = own_pipe();
         std::thread::spawn(move || {
-            let mut pipe = std::io::stdout().lock();
             let (waiting, news) = &*own.0;
             loop {
                 let mut guard = waiting.lock().unwrap();
@@ -109,9 +122,14 @@ fn main() {
     std::process::exit(0); // without taking the core apart, that could only go wrong
 }
 
+fn fill(memory: &mut [u8], saved: &[u8]) {
+    let length = memory.len().min(saved.len());
+    memory[..length].copy_from_slice(&saved[..length]);
+}
+
 fn run(out: &Out) -> Result<(), String> {
     let words: Vec<String> = std::env::args().collect();
-    let [_, core, rom, folder, volume] = &words[..] else { return Err("wrong arguments".into()) };
+    let [_, cores, rom, folder, volume] = &words[..] else { return Err("wrong arguments".into()) };
     let (rom, folder) = (Path::new(rom), Path::new(folder));
 
     let input: Arc<Mutex<Pressed>> = Arc::default();
@@ -132,35 +150,42 @@ fn run(out: &Out) -> Result<(), String> {
     });
 
     let data = std::fs::read(rom).map_err(|_| "unreadable")?;
-    if !is_game(&data) {
-        return Err("no_game".into());
+    let console = Console::of(rom).ok_or("no_game")?;
+    if let Some(problem) = console.problem(&data) {
+        return Err(problem.into());
     }
-    if is_encrypted(&data) {
-        return Err("encrypted".into());
+    let core = Path::new(cores).join(console.core);
+    if !core.exists() {
+        return Err("no_emulator".into());
     }
     let store = Store::new(folder, rom, &data).map_err(|_| "no_place_to_save")?;
     let work = folder.join("core");
     let _ = std::fs::create_dir_all(&work);
-    let game = Core::load(Path::new(core), rom, data, &work)?;
+    let game = Core::load(console, &core, rom, data, &work)?;
     if let Some(saved) = store.card() {
-        let card = game.card();
-        let length = card.len().min(saved.len());
-        card[..length].copy_from_slice(&saved[..length]);
+        fill(game.new_card(console.card), &saved);
+    }
+    if let Some(saved) = store.clock() {
+        fill(game.clock(), &saved);
     }
     let sound = Sound::new(volume.parse().unwrap_or(100));
     out.text(json!({"is": "loaded", "state": store.has_state()}));
 
-    let mut card = game.card().to_vec();
+    let (mut card, mut clock) = (game.card().to_vec(), game.clock().to_vec());
     let mut save_card = |out: &Out| {
         let now = game.card();
-        if *now != card[..] {
+        if !now.is_empty() && *now != card[..] {
             match store.write_card(now) {
                 Ok(()) => card = now.to_vec(),
                 Err(_) => out.text(json!({"is": "failed", "what": "card", "why": "disk"})),
             }
         }
+        let now = game.clock();
+        if *now != clock[..] && store.write_clock(now).is_ok() {
+            clock = now.to_vec();
+        }
     };
-    let every = Duration::from_secs_f64(1.0 / game.fps);
+    let (mut every, mut rate) = (Duration::from_millis(16), 48000.0);
     let (mut paused, mut next, mut saved, mut told, mut frames) = (false, Instant::now(), Instant::now(), Instant::now(), 0);
     loop {
         // While the game is paused, wait for the next command here.
@@ -207,6 +232,9 @@ fn run(out: &Out) -> Result<(), String> {
         let (buttons, pen) = input.lock().unwrap().take();
         game.run(buttons, pen);
         frames += 1;
+        if let Some((fps, sound)) = game.rates() {
+            (every, rate) = (Duration::from_secs_f64(1.0 / fps), sound);
+        }
         if let Some(picture) = game.picture() {
             out.picture(picture);
         }
@@ -214,7 +242,7 @@ fn run(out: &Out) -> Result<(), String> {
         if paused {
             continue;
         }
-        sound.play(&samples, game.rate);
+        sound.play(&samples, rate);
         if saved.elapsed() > SAVE_EVERY {
             saved = Instant::now();
             save_card(out);
