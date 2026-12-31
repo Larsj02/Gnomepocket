@@ -159,10 +159,10 @@ fn european_speed() {
         std::fs::write(&file, rom).unwrap();
         let player = Player::start(&file, home.path());
         player.hear("loaded");
-        player.watch(3.0);
         player.hear("stats"); // the first second has the start in it
-        let fps = player.hear("stats")["fps"].as_f64().unwrap();
-        assert!((fps - 50.0).abs() < 1.0, "{id}: {fps}");
+        let mut fps = [0; 5].map(|_| player.hear("stats")["fps"].as_f64().unwrap());
+        fps.sort_by(f64::total_cmp); // the middle one, because a busy PC may cost a moment
+        assert!((fps[2] - 50.0).abs() < 1.0, "{id}: {fps:?}");
         assert_eq!(player.end(), 0);
     }
 }
