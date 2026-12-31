@@ -31,6 +31,7 @@ local EN = {
     CONNECTING = "Connecting to the app ...", STARTING = "Starting ...", SAVED = "State saved.", LOADED = "State loaded.",
     KEYBOARD = "The game has your keyboard. Esc gives it back.", CLICK = "Click the picture to play.",
     PRESS = "Press a key ...",
+    EMPTY = "No games yet", EMPTY_MORE = "Put %s files into your folder.",
     OWN = "Your own games", OWN_MORE = "Choose their folder in the app on your PC.", NOT_FOUND = "Nothing found.",
     HELP = "/pocket opens and closes the window. /pocket reset puts it back in the middle. With a console it shows the games of it: %s.",
     B1 = "B", B2 = "Y", B3 = "Select", B4 = "Start", B5 = "Up", B6 = "Down", B7 = "Left", B8 = "Right", B9 = "A", B10 = "X", B11 = "L", B12 = "R",
@@ -61,6 +62,7 @@ local DE = {
     CONNECTING = "Verbinde mit der App ...", STARTING = "Startet ...", SAVED = "Stand gesichert.", LOADED = "Stand geladen.",
     KEYBOARD = "Das Spiel hat deine Tastatur. Esc gibt sie zurück.", CLICK = "Klick ins Bild, um zu spielen.",
     PRESS = "Drück eine Taste ...",
+    EMPTY = "Noch keine Spiele", EMPTY_MORE = "Lege Dateien mit %s in deinen Ordner.",
     OWN = "Deine eigenen Spiele", OWN_MORE = "Wähle ihren Ordner in der App auf deinem PC.", NOT_FOUND = "Nichts gefunden.",
     HELP = "/pocket öffnet und schließt das Fenster. /pocket reset setzt es zurück in die Mitte. Mit einer Konsole zeigt es deren Spiele: %s.",
     B5 = "Hoch", B6 = "Runter", B7 = "Links", B8 = "Rechts",
@@ -119,6 +121,5 @@ function ns.Settings()
     db.color = db.color or 1
     db.size = db.size or 2
     db.console = ns.Console(db.console) and db.console or "ds" -- the device that comes without a game
-    db.consoles = db.consoles or { "ds" } -- those with games, as far as the app has told
     return db
 end

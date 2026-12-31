@@ -21,17 +21,14 @@ local function Follow()
     Place()
 end
 
--- All consoles that the player has games for
+-- All consoles, also those without games: their list says which files it needs.
 local function Choose(owner)
     MenuUtil.CreateContextMenu(owner, function(_, menu)
         menu:CreateTitle(ns.NAME)
-        for _, id in ipairs(ns.db.consoles) do
-            local console = ns.Console(id)
-            if console then
-                menu:CreateButton(console.name, function()
-                    ns.Choose(console)
-                end)
-            end
+        for _, console in ipairs(ns.CONSOLES) do
+            menu:CreateButton(console.name, function()
+                ns.Choose(console)
+            end)
         end
     end)
 end

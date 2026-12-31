@@ -66,6 +66,7 @@ impl World {
             gnomelink::ring::Ring::setup(&data, 256, 384 + HINGE).unwrap();
             let wow = Wow::new(&data);
             wow.lua.load(include_str!("game.lua")).set_name("game.lua").exec().unwrap();
+            wow.lua.load(include_str!("look.lua")).set_name("look.lua").exec().unwrap();
             (game, Arc::new(Mutex::new(wow)))
         }).collect();
         let app = App::new(Paths { home: home.path().join("home"), emulator: emulator(), cores: root().join("vendor"), games: home.path().join("free"), install: true, find: Vec::new }, || {});
@@ -132,6 +133,12 @@ impl World {
         let hinge = both.drain(256 * 192 * 4..256 * (192 + HINGE) * 4).filter(|byte| *byte > 0).count();
         assert!(hinge == 0 || both.iter().all(|byte| *byte == both[0]), "the hinge must stay dark");
         both
+    }
+
+    /// For tools/look.py
+    fn look(&self, folder: &Path, name: &str) {
+        std::fs::write(folder.join(name).with_extension("json"), self.get::<mlua::String>("dump()").as_bytes()).unwrap();
+        std::fs::write(folder.join(name).with_extension("raw"), self.wow.lock().unwrap().grab(0, 100, 256, 448, Some((0, 100)))).unwrap();
     }
 
     /// How many different pictures arrive?
@@ -266,7 +273,7 @@ fn consoles(games: &[(&str, &str, &str, Size)]) {
         // In turn over the menu at the minimap and over the chat
         if i % 2 == 0 {
             world.run("GnomepocketMinimapButton.scripts.OnClick(GnomepocketMinimapButton, 'RightButton')");
-            assert_eq!(world.get::<usize>("#menu"), games.len() + 1, "{id}");
+            assert_eq!(world.get::<usize>("#menu"), 9, "{id}");
             world.run(&format!("pick(({{ gb = 'Game Boy', gba = 'Game Boy Advance', sms = 'Master System', md = 'Mega Drive' }}).{id})"));
         } else {
             world.run(&format!("SlashCmdList.GNOMEPOCKET('{id}')"));
@@ -335,6 +342,58 @@ fn consoles(games: &[(&str, &str, &str, Size)]) {
     world.run("click('Menu') wheel(-20) choose('Introduction')");
     world.sees("Welcome", 0.1);
     assert_eq!(world.get::<String>(size), fold);
+}
+
+/// Every console that has no game yet says which files it needs.
+#[test]
+fn consoles_without_games() {
+    let Some(world) = World::new(&[DELVE]) else { return };
+    for (id, words) in [("gba", ".gba"), ("md", ".md, .gen"), ("gb", ".gb")] {
+        world.run(&format!("SlashCmdList.GNOMEPOCKET('{id}')"));
+        world.sees(&format!("Put {words} files into your folder."), 5.0);
+        assert_eq!(world.get::<String>("titles()"), "All games;No games yet");
+    }
+    world.run("choose('No games yet')"); // nothing happens
+    world.run("click('Menu') choose('Keys')");
+    assert!(!world.get::<bool>("see('No games yet')") && world.get::<bool>("see('None')"), "no key yet to open and close");
+    world.run("click('Menu') click('Menu')");
+    assert!(world.until(5.0, || world.get::<String>("titles()") == "All games;No games yet"), "{}", world.get::<String>("titles()"));
+    world.run("choose('All games')");
+    assert!(world.until(5.0, || world.get::<String>("titles()").contains("Delve")), "{}", world.get::<String>("titles()"));
+    world.run("SlashCmdList.GNOMEPOCKET('ds')");
+    assert!(world.until(5.0, || world.get::<String>("titles()") == "All games;Delve v2.5.1"), "{}", world.get::<String>("titles()"));
+}
+
+/// Writes down what everything looks like, see tools/look.py.
+#[test]
+#[ignore]
+fn look() {
+    let folder = PathBuf::from(std::env::var("GNOMEPOCKET_LOOK").expect("GNOMEPOCKET_LOOK, a folder"));
+    let all = [DELVE, "libbet.gb", "240p.gba", "gridrider.sms", "thwaite.nes", "breakout.md"];
+    let Some(world) = World::new(&all) else { return };
+    let shot = |name: &str| {
+        world.play(1.2);
+        world.look(&folder, name);
+    };
+    world.run("SlashCmdList.GNOMEPOCKET('')");
+    shot("ds-list");
+    for (id, title) in [("ds", "Delve"), ("gb", "libbet"), ("gba", "240p"), ("sms", "gridrider"), ("nes", "thwaite"), ("md", "breakout")] {
+        world.run(&format!("SlashCmdList.GNOMEPOCKET('{id}')"));
+        shot(&format!("{id}-games"));
+        world.run(&format!("choose('{title}')"));
+        world.sees("The game has your keyboard", 10.0);
+        world.play(3.0);
+        shot(&format!("{id}-plays"));
+        world.run("click('Menu')");
+        shot(&format!("{id}-menu"));
+        world.run("wheel(-20)");
+        shot(&format!("{id}-menu-end"));
+        world.run("wheel(20) choose('Keys')");
+        shot(&format!("{id}-keys"));
+        world.run("click('Menu') click('Menu')");
+    }
+    world.run("SlashCmdList.GNOMEPOCKET('gg')");
+    shot("gg-empty");
 }
 
 #[test]

@@ -401,12 +401,13 @@ end
 -- -------------------------------------------------------------- Games
 
 ---@param answer table? New list from the app
+---@param console table? The only console in it
 ---@param all fun()? If it only has the games of one console: shows all of them
-function Panels.Games(answer, all)
+function Panels.Games(answer, all, console)
     if answer then
         games = answer.games
         games.icons, games.places = answer.icons, answer.places
-        games.all = all
+        games.all, games.console = all, console
     end
     local words, items = list.search:GetText():lower(), {}
     if games.all then
@@ -420,6 +421,9 @@ function Panels.Games(answer, all)
                 Panels.start(game)
             end }
         end
+    end
+    if games.all and #games == 0 then
+        items[2] = { text = L.EMPTY, more = L.EMPTY_MORE:format(games.console.files or "." .. games.console.id), wide = true }
     end
     if games.places == 0 and not games.all then
         items[#items + 1] = { text = L.OWN, more = L.OWN_MORE, wide = true }

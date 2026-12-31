@@ -7,7 +7,7 @@ use crate::updates::Updates;
 use crate::{icons, notice, picture, wow, ADDON, ID, PROTOCOL};
 use gnomelink::eye::{Eye, Screen};
 use gnomelink::{folder, Ask, Config, Link, Status};
-use pocket_emulator::consoles::{language, Console, CONSOLES};
+use pocket_emulator::consoles::{language, Console};
 use serde_json::{json, Value};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -289,7 +289,6 @@ impl App {
     fn list(&self, data: &Path, console: Option<&str>) -> Value {
         const MOST: usize = 500; // must fit into one answer
         let mut games = self.games();
-        let has: Vec<_> = CONSOLES.iter().map(|console| console.id).filter(|id| games.iter().any(|game| game.console.id == *id)).collect();
         games.retain(|game| console.is_none_or(|id| game.console.id == id));
         games.truncate(MOST);
         let played = lock(&self.state).settings.played.clone();
@@ -303,7 +302,6 @@ impl App {
         let mut answer = self.alive();
         answer["games"] = views.into_iter().map(|(_, view)| view).collect();
         answer["icons"] = json!(sheets);
-        answer["consoles"] = json!(has);
         answer["places"] = json!(lock(&self.state).settings.places.len());
         answer
     }

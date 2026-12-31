@@ -4,16 +4,16 @@ local _, ns = ...
 -- Numbers of the buttons as in Core.lua. `face`: number, and what is written on it
 local TWO = { { 1, "B" }, { 9, "A" } }
 
----form: the device in Device.lua. fill: the picture fills the screen, as on a television, although its dots are not square then
+---form: the device in Device.lua. fill: the picture fills the screen, as on a television, although its dots are not square then. files: their endings, if not the id
 ns.CONSOLES = {
-    { id = "ds", name = "Nintendo DS", form = "fold", words = { "nds" } },
+    { id = "ds", name = "Nintendo DS", form = "fold", files = ".nds", words = { "nds" } },
     { id = "gb", name = "Game Boy", form = "upright", face = TWO },
     { id = "gbc", name = "Game Boy Color", form = "upright", face = TWO },
     { id = "gba", name = "Game Boy Advance", form = "wide", face = TWO, shoulders = true },
     { id = "gg", name = "Game Gear", form = "wide", face = { { 1, "1" }, { 9, "2" } }, no_select = true },
     { id = "sms", name = "Master System", form = "wide", face = { { 1, "1" }, { 9, "2" } }, start = "Pause", no_select = true },
     { id = "nes", name = "NES", form = "wide", face = TWO },
-    { id = "md", name = "Mega Drive", form = "wide", face = { { 2, "A" }, { 1, "B" }, { 9, "C" }, { 11, "X" }, { 10, "Y" }, { 12, "Z" } }, select = "Mode", words = { "gen", "genesis" } },
+    { id = "md", name = "Mega Drive", form = "wide", face = { { 2, "A" }, { 1, "B" }, { 9, "C" }, { 11, "X" }, { 10, "Y" }, { 12, "Z" } }, select = "Mode", files = ".md, .gen", words = { "gen", "genesis" } },
     { id = "pce", name = "PC Engine", form = "wide", face = { { 1, "II" }, { 9, "I" } }, start = "Run", fill = true, words = { "tg16" } },
 }
 

@@ -42,7 +42,7 @@ end
 local function KeyboardChanged()
     if Input.HasKeyboard() then
         Say(L.KEYBOARD)
-    elseif Running() then
+    elseif Running() and not wanted and not Panels.IsOpen() then
         Say(L.CLICK)
     end
 end
@@ -56,7 +56,7 @@ local function Use(console, wide, high)
     end
     Device.wide, Device.high = wide, high
     Device.Use(console, wide, high)
-    Panels.Use(Device.one, Device.form.high)
+    Panels.Use(Device.one, lower:GetHeight())
     note:ClearAllPoints()
     note:SetPoint("BOTTOMLEFT", Device.one and lower or upper)
     note:SetPoint("BOTTOMRIGHT", Device.one and lower or upper)
@@ -131,16 +131,16 @@ local function AskForGames(done)
             return -- the player has chosen another one meanwhile
         end
         Take(answer)
-        ns.db.consoles = answer.consoles or ns.db.consoles
         done(answer)
         Update()
     end, Failed)
 end
 
 local function ShowGames(answer)
+    note:Hide() -- it would lie over the list
     Panels.Games(answer, only and function()
         ns.Choose()
-    end)
+    end, only)
 end
 
 function Connect()
