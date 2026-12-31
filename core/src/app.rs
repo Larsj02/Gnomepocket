@@ -321,6 +321,7 @@ impl App {
         let _one = lock(&self.starting);
         let game = self.games().into_iter().find(|game| game.id == id).ok_or("unreadable")?;
         self.stop();
+        self.links().iter().for_each(|link| link.renew_picture()); // no moment of the last game, it would be distorted
         let console = game.console;
         self.say(console, "...");
         let volume = {

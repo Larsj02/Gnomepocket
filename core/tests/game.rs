@@ -290,8 +290,11 @@ fn consoles(games: &[(&str, &str, &str, Size)]) {
         world.play(2.0);
         // The picture lies on its side in the files, and only the part with it is shown.
         let raw = || world.wow.lock().unwrap().grab(0, 100, 256, 448, Some((0, 100)));
-        let before = raw();
-        assert!(before.iter().any(|byte| *byte > 60), "{id}: dark");
+        let mut before = Vec::new();
+        assert!(world.until(3.0, || { // some games are black for a moment
+            before = raw();
+            before.iter().any(|byte| *byte > 60)
+        }), "{id}: dark");
         let outside = before.chunks(4).enumerate().filter(|(at, dot)| (at / 256 >= wide || at % 256 >= high) && dot[..3] != [0; 3]).count();
         assert_eq!(outside, 0, "{id}: something beside the picture");
         let corners: Vec<f32> = world.get("shown_corners()");
