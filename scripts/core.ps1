@@ -15,12 +15,18 @@ Copy-Item (Get-ChildItem $out -Recurse -Include melondsds_libretro.dll, melondsd
 # The cores of the other consoles, built by libretro. There they are replaced every day, so only the builds that we have tested pass.
 # If one is gone, take it from an older copy of `vendor`, or build it from this commit and test it again.
 $cores = @(
-    @{ name = "mgba"; repo = "libretro/mgba"; commit = "0756cfb071bf1031b60777cfa02efa360a015c32"; license = "LICENSE"; sum = "f78163efc6c3bdadb1cf95d5d79200ebc3dddd4e2da6cbea68eebde407026697" }
-    @{ name = "gearsystem"; repo = "drhelius/Gearsystem"; commit = "c7053ef"; license = "LICENSE"; sum = "5a225a326808e57ba8a997f0c2126d2f03dd50a90b398bfac82c3309f757ff1b" }
-    @{ name = "mesen"; repo = "libretro/Mesen"; commit = "db07fcfce6"; license = "LICENSE"; sum = "802dc2ffba51d956c4282e5c75eee4b05560f628eb46772e8448c82b96288415" }
-    @{ name = "blastem"; repo = "libretro/blastem"; commit = "efdf9c9018"; license = "COPYING"; sum = "6385b1e4c5d3f6c1d52abae1cf95c3853075fe94fc1e2e537ef053b8c06f1ee9" }
-    @{ name = "geargrafx"; repo = "drhelius/Geargrafx"; commit = "cf270bb"; license = "LICENSE"; sum = "129d65f541d1be4e308b3dfdb8cd524d54a91a7036942e43eeeb4fbe4fbd0a4b" }
+    @{ name = "mgba"; repo = "libretro/mgba"; commit = "0756cfb071bf1031b60777cfa02efa360a015c32"; licenses = "LICENSE", "res/licenses/inih.txt"; sum = "f78163efc6c3bdadb1cf95d5d79200ebc3dddd4e2da6cbea68eebde407026697" }
+    @{ name = "mesen"; repo = "libretro/Mesen"; commit = "db07fcfce6"; licenses = @("LICENSE"); sum = "802dc2ffba51d956c4282e5c75eee4b05560f628eb46772e8448c82b96288415" }
+    @{ name = "blastem"; repo = "libretro/blastem"; commit = "efdf9c9018"; licenses = "COPYING", "libchdr/LICENSE.txt", "lzma/LICENSE.txt", "zlib/LICENSE"; sum = "6385b1e4c5d3f6c1d52abae1cf95c3853075fe94fc1e2e537ef053b8c06f1ee9" }
+    @{ name = "geargrafx"; repo = "drhelius/Geargrafx"; commit = "cf270bb"; licenses = "LICENSE", "THIRD_PARTY.md", "src/LICENSE-PCECD_seek.txt", "platforms/shared/dependencies/libchdr/LICENSE.txt", "platforms/shared/dependencies/lzma/LICENSE", "platforms/shared/dependencies/minivorbis/LICENSE.txt", "platforms/shared/dependencies/qon/LICENSE.MIT", "platforms/shared/dependencies/zstd/LICENSE"; sum = "129d65f541d1be4e308b3dfdb8cd524d54a91a7036942e43eeeb4fbe4fbd0a4b" }
 )
+# The license of a core, and those of the parts inside
+function Save-Licenses($name, $repo, $commit, $files) {
+    $texts = foreach ($file in $files) {
+        "==== https://github.com/$repo/blob/$commit/$file`n`n" + (New-Object Net.WebClient -Property @{ Encoding = [Text.Encoding]::UTF8 }).DownloadString("https://raw.githubusercontent.com/$repo/$commit/$file")
+    }
+    [IO.File]::WriteAllText((Join-Path (Resolve-Path $vendor) "$name-LICENSE.txt"), $texts -join "`n`n")
+}
 foreach ($core in $cores) {
     $file = Join-Path $vendor "$($core.name)_libretro.dll"
     if (-not (Test-Path $file)) {
@@ -32,9 +38,13 @@ foreach ($core in $cores) {
         Copy-Item "$out\$($core.name)_libretro.dll" $file
     }
     if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $core.sum) { throw "$file is not the file we know." }
-    Invoke-WebRequest "https://raw.githubusercontent.com/$($core.repo)/$($core.commit)/$($core.license)" -OutFile (Join-Path $vendor "$($core.name)-LICENSE.txt") -UseBasicParsing
+    Save-Licenses $core.name $core.repo $core.commit $core.licenses
     "vendor\$($core.name)_libretro.dll is ready."
 }
+
+# This one we build ourselves, because a part of it must not be used commercially.
+if (-not (Test-Path "$vendor\gearsystem_libretro.dll")) { & "$PSScriptRoot\gearsystem\build.ps1" }
+Save-Licenses "gearsystem" "drhelius/Gearsystem" "c7053efaeaa5194eabb02404ff03d4c109a2bfd1" @("LICENSE", "src/audio/COPYING.LESSER")
 
 # The free game Delve by Michal Pandyra (MIT, https://github.com/pandymic/delve-nds). It comes with the app.
 $games = New-Item -ItemType Directory -Force (Join-Path $vendor "games")

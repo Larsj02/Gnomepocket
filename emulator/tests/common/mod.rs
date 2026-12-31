@@ -20,8 +20,13 @@ pub struct Player {
 
 impl Player {
     pub fn start(rom: &Path, saves: &Path) -> Player {
+        Player::with(&root().join("vendor"), rom, saves)
+    }
+
+    /// `cores`: the folder with them
+    pub fn with(cores: &Path, rom: &Path, saves: &Path) -> Player {
         let mut child = Command::new(env!("CARGO_BIN_EXE_pocket-emulator"))
-            .arg(root().join("vendor")).arg(rom).arg(saves).arg("0")
+            .arg(cores).arg(rom).arg(saves).arg("0")
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
         let (send, news) = mpsc::channel();
         let mut out = child.stdout.take().unwrap();

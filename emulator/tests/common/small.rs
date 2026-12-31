@@ -1,5 +1,7 @@
 //! The smallest programs for each console that save.
 
+#![allow(dead_code)]
+
 /// Programs of a few bytes that add one to the first byte of the card.
 pub fn small(console: &str) -> Vec<u8> {
     fn put(rom: &mut [u8], at: usize, bytes: &[u8]) {
@@ -54,6 +56,33 @@ pub fn small(console: &str) -> Vec<u8> {
             put(&mut rom, 0x1FF6, &[0x00, 0xE0, 0x00, 0xE0, 0x00, 0xE0, 0x00, 0xE0, 0x00, 0xE0]);
         }
         _ => unreachable!(),
+    }
+    rom
+}
+
+/// The same for the other kinds of cards of the Game Boy Advance. They wait before they save, so the core learns the kind late.
+/// "flash" and "bank" add one to the first byte of the first or second half, "eeprom" shifts one more 0 into the first eight.
+pub fn advance(kind: &str) -> Vec<u8> {
+    const START: &[u32] = &[0xE3A07701, 0xE2577001, 0x1AFFFFFD, 0xE3A0040E, 0xE2801C55, 0xE2811055, 0xE2802C2A, 0xE28220AA, 0xE3A030AA, 0xE3A04055, 0xE5C13000, 0xE5C24000, 0xE3A050F0, 0xE5C15000];
+    const BANK: &[u32] = &[0xE5C13000, 0xE5C24000, 0xE3A050B0, 0xE5C15000, 0xE3A05001, 0xE5C05000];
+    const ADD: &[u32] = &[
+        0xE5D06000, 0xE2866001, 0xE5C13000, 0xE5C24000, 0xE3A05080, 0xE5C15000, 0xE5C13000, 0xE5C24000, 0xE3A05030, 0xE5C05000, 0xE3A07801, 0xE2577001, 0x1AFFFFFD,
+        0xE5C13000, 0xE5C24000, 0xE3A050A0, 0xE5C15000, 0xE5C06000, 0xEAFFFFFE,
+    ];
+    const EEPROM: &[u32] = &[
+        0xE3A07701, 0xE2577001, 0x1AFFFFFD, 0xE3A00402, 0xE3A01301, 0xE28110D4, 0xE3A0240D, 0xE3A03001, 0xE3A04000, 0xE1C030B0, 0xE1C030B2, 0xE1C040B4, 0xE1C040B6,
+        0xE1C040B8, 0xE1C040BA, 0xE1C040BC, 0xE1C040BE, 0xE1C041B0, 0xE3A05102, 0xE2856009, 0xE8810045, 0xE280700A, 0xE2856044, 0xE5812000, 0xE5817004, 0xE5816008,
+        0xE1C030B0, 0xE1C040B2, 0xE1C040B4, 0xE1C040B6, 0xE1C040B8, 0xE1C040BA, 0xE1C040BC, 0xE1C040BE, 0xE1C041B0, 0xE1C049B0, 0xE2856049, 0xE8810045, 0xEAFFFFFE,
+    ];
+    let code = match kind {
+        "flash" => [START, ADD].concat(),
+        "bank" => [START, BANK, ADD].concat(),
+        _ => EEPROM.to_vec(),
+    };
+    let mut rom = small("gba");
+    rom[0x200..0x209].fill(0); // no word about the kind
+    for (i, word) in code.iter().enumerate() {
+        rom[0xC0 + i * 4..][..4].copy_from_slice(&word.to_le_bytes());
     }
     rom
 }

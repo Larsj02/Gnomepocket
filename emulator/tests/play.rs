@@ -1,12 +1,14 @@
 //! Runs the program with free homebrew games from `roms/`. They are not part of this repository.
 
 mod common;
+#[path = "common/small.rs"]
+mod small;
 use common::{different, root, Player};
 use pocket_emulator::consoles::Console;
 use pocket_emulator::store::crc16;
 use pocket_emulator::wire;
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const TRAFFIC: &str = "Traffic_Escape_DS.nds"; // reacts to the pen
 const DELVE: &str = "delve-v2.5.1.nds"; // reacts to buttons
@@ -104,6 +106,67 @@ fn nonsense_is_refused() {
     }
 }
 
+/// Wrong ending, half a file, no core: always an answer, never a crash
+#[test]
+fn damaged_games_of_all_consoles() {
+    let home = tempfile::tempdir().unwrap();
+    let start = |name: &str, content: &[u8], cores: &Path| {
+        let file = home.path().join(name);
+        std::fs::write(&file, content).unwrap();
+        Player::with(cores, &file, home.path())
+    };
+    let vendor = root().join("vendor");
+    let refused = |mut player: Player, why: &str, name: &str| {
+        assert_eq!(player.hear("failed")["why"], why, "{name}");
+        assert_eq!(player.child.wait().unwrap().code(), Some(1), "{name}");
+    };
+    for (id, other) in [("gb", "nes"), ("gbc", "md"), ("gba", "gb"), ("nes", "gba"), ("md", "nes"), ("nds", "gba")] {
+        refused(start(&format!("wrong.{id}"), &small::small(other), &vendor), "no_game", id);
+    }
+    for id in ["gb", "gbc", "gba", "gg", "sms", "nes", "md", "pce"] {
+        let name = format!("small.{id}");
+        let whole = small::small(id);
+        refused(start(&name, &whole[..0x180], &vendor), "no_game", id);
+        refused(start(&name, &whole, home.path()), "no_emulator", id);
+    }
+    // Real games, cut in the middle. Some consoles can't know, then whatever is left runs.
+    std::thread::scope(|scope| for name in ["libbet.gb", "ucity.gbc", "240p.gba", "waternet.gg", "gridrider.sms", "thwaite.nes", "breakout.md"] {
+        let Some(rom) = rom(name) else { continue };
+        let content = std::fs::read(rom).unwrap();
+        let player = start(&format!("cut {name}"), &content[..content.len() / 2], &vendor);
+        scope.spawn(move || {
+            player.watch(2.0);
+            let code = player.end(); // 1: refused, 0: it ran until we ended it
+            assert!(code == 0 || code == 1, "{name} crashes: {code}");
+        });
+    });
+}
+
+/// European games have 50 pictures per second.
+#[test]
+fn european_speed() {
+    let mut nes = small::small("nes");
+    (nes[7], nes[12]) = (8, 1); // the newer format, which knows it
+    let mut md = small::small("md");
+    md[0x1F0..0x1F3].copy_from_slice(b"E  ");
+    for (id, rom) in [("nes", nes), ("md", md)] {
+        let core = Console::of(Path::new(&format!("a.{id}"))).unwrap().core;
+        if !root().join("vendor").join(core).exists() {
+            return println!("SKIPPED: the core is missing");
+        }
+        let home = tempfile::tempdir().unwrap();
+        let file = home.path().join(format!("europe.{id}"));
+        std::fs::write(&file, rom).unwrap();
+        let player = Player::start(&file, home.path());
+        player.hear("loaded");
+        player.watch(3.0);
+        player.hear("stats"); // the first second has the start in it
+        let fps = player.hear("stats")["fps"].as_f64().unwrap();
+        assert!((fps - 50.0).abs() < 1.0, "{id}: {fps}");
+        assert_eq!(player.end(), 0);
+    }
+}
+
 /// `size`: of the picture, `keys`: something happens after these
 fn runs(name: &str, size: (usize, usize), fps: f64, keys: &[u16]) {
     let Some(rom) = rom(name) else { return };
@@ -161,4 +224,33 @@ games! {
     master_system: "gridrider.sms", (256, 192), 59.9, [0, 8];
     nes: "thwaite.nes", (256, 240), 60.1, [3, 8];
     mega_drive: "breakout.md", (320, 224), 59.9, [3, 8];
+}
+
+/// Two minutes of random buttons on every console at once: cargo test -p pocket-emulator --test play long -- --ignored
+#[test]
+#[ignore]
+fn long() {
+    let home = tempfile::tempdir().unwrap();
+    let small = home.path().join("small.pce");
+    std::fs::write(&small, small::small("pce")).unwrap();
+    let games = [DELVE, "libbet.gb", "ucity.gbc", "240p.gba", "waternet.gg", "gridrider.sms", "thwaite.nes", "breakout.md"].iter().filter_map(|name| rom(name)).chain([small]);
+    std::thread::scope(|scope| for (i, game) in games.enumerate() {
+        let saves = home.path().join(i.to_string());
+        scope.spawn(move || {
+            let mut player = Player::start(&game, &saves);
+            player.hear("loaded");
+            let (mut random, mut pictures) = (i as u32 + 1, 0);
+            for round in 0..240 {
+                random = random.wrapping_mul(1664525).wrapping_add(1013904223);
+                player.input((random >> 16) as u16 & 0xFFF, None);
+                pictures += player.watch(0.5).len();
+                if round % 40 == 39 {
+                    player.order(json!({"do": if round % 80 == 39 { "save" } else { "restore" }}));
+                }
+            }
+            println!("{}: {pictures} pictures", game.file_name().unwrap().to_string_lossy());
+            assert!(pictures > 1000, "{game:?}: {pictures}");
+            assert_eq!(player.end(), 0, "{game:?}");
+        });
+    });
 }

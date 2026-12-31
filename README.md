@@ -14,7 +14,7 @@ at your own risk. It never touches the process of the game and never presses key
 |---|---|---|---|
 | Nintendo DS | `.nds` | `ds` | [melonDS DS](https://github.com/JesseTG/melonds-ds) 1.4.0, GPL-3.0 |
 | Game Boy, Game Boy Color, Game Boy Advance | `.gb` `.gbc` `.gba` | `gb` `gbc` `gba` | [mGBA](https://github.com/libretro/mgba/tree/0756cfb071bf1031b60777cfa02efa360a015c32), MPL-2.0 |
-| Game Gear, Master System | `.gg` `.sms` | `gg` `sms` | [Gearsystem](https://github.com/drhelius/Gearsystem/tree/c7053ef), GPL-3.0 |
+| Game Gear, Master System | `.gg` `.sms` | `gg` `sms` | [Gearsystem](https://github.com/drhelius/Gearsystem/tree/c7053efaeaa5194eabb02404ff03d4c109a2bfd1), GPL-3.0, [without its FM chip](scripts/gearsystem) |
 | NES | `.nes` | `nes` | [Mesen](https://github.com/libretro/Mesen/tree/db07fcfce6), GPL-3.0 |
 | Mega Drive | `.md` `.gen` | `md` | [BlastEm](https://github.com/libretro/blastem/tree/efdf9c9018), GPL-3.0 |
 | PC Engine, only cards | `.pce` | `pce` | [Geargrafx](https://github.com/drhelius/Geargrafx/tree/cf270bb), GPL-3.0 |
@@ -42,11 +42,11 @@ Before you uninstall the app, turn off all versions of WoW in it. That removes t
 | `art` | The look of the device and the sign. `tools/art.py` makes all pictures, icons and fonts from it. |
 | `site`, `functions/releases` | The homepage, and the function that tells the app and the homepage which version is newest |
 
-The connection to WoW is [GnomeLink](https://github.com/Larsj02/GnomeLink). The emulators are unchanged libretro cores.
+The connection to WoW is [GnomeLink](https://github.com/Larsj02/GnomeLink). The emulators are libretro cores, all unchanged but Gearsystem.
 
 ## Build
 
-Clone [GnomeLink](https://github.com/Larsj02/GnomeLink) (tag `v0.1.0`) next to this folder. `scripts/core.ps1` loads the emulators and Delve. Then `npm install` and `npx tauri build` in `desktop`.
+Clone [GnomeLink](https://github.com/Larsj02/GnomeLink) (tag `v0.2.0`) next to this folder. `scripts/core.ps1` loads the emulators and Delve. Then `npm install` and `npx tauri build` in `desktop`.
 
 Tests: `cargo build -p pocket-emulator`, then `cargo test`. Some play free games from `roms/`, which are not part of this repository:
 `Traffic_Escape_DS.nds`, `delve-v2.5.1.nds`, [`libbet.gb`](https://github.com/pinobatch/libbet), [`ucity.gbc`](https://github.com/AntonioND/ucity), [`240p.gba`](https://github.com/pinobatch/240p-test-mini),

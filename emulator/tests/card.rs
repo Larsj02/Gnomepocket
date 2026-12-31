@@ -5,10 +5,11 @@ mod common;
 #[path = "common/small.rs"]
 mod small;
 use common::{root, Player};
-use small::small;
+use small::{advance, small};
 use pocket_emulator::consoles::CONSOLES;
 use pocket_emulator::store::{is_game, is_encrypted};
 use pocket_emulator::wire;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -100,36 +101,63 @@ fn a_saved_game_survives_a_hard_end() {
     assert_eq!(seen, [seen[0], seen[0].wrapping_add(1), seen[0].wrapping_add(2)]);
 }
 
-/// The same for the other consoles
-fn saves(id: &str) {
+/// The card after three starts of a program, two of them killed. None: without the core
+fn three_starts(id: &str, program: &[u8], home: &Path) -> Option<Vec<Vec<u8>>> {
     let console = CONSOLES.iter().find(|console| console.id == id).unwrap();
     if !root().join("vendor").join(console.core).exists() {
-        return println!("SKIPPED: the core is missing");
+        println!("SKIPPED: the core is missing");
+        return None;
     }
-    let home = tempfile::tempdir().unwrap();
-    let rom = home.path().join("Karte \u{e4}\u{426}").with_extension(id);
-    std::fs::write(&rom, small(id)).unwrap();
-    let saves = home.path().join("saves");
-    let mut seen: Vec<Vec<u8>> = Vec::new();
-    for killed in [true, false, true] {
+    let rom = home.join("Karte \u{e4}\u{426}").with_extension(id);
+    std::fs::write(&rom, program).unwrap();
+    let saves = home.join("saves");
+    Some([true, false, true].map(|killed| {
         let mut player = Player::start(&rom, &saves);
         player.hear("loaded");
+        player.watch(if killed { 3.5 } else { 1.5 });
         if killed {
-            player.watch(2.5);
             player.child.kill().unwrap();
             player.child.wait().unwrap();
         } else {
-            player.watch(0.5);
             assert_eq!(player.end(), 0);
         }
         let file = std::fs::read_dir(&saves).unwrap().flatten().map(|file| file.path()).find(|path| path.extension().is_some_and(|end| end == "sav"));
-        seen.push(std::fs::read(file.unwrap_or_else(|| panic!("{id}: no saved game"))).unwrap());
-    }
-    let place = seen[0].iter().zip(&seen[1]).position(|(a, b)| a != b).unwrap_or_else(|| panic!("{id}: it starts from the beginning"));
-    assert_eq!([1, 2].map(|i| seen[i][place].wrapping_sub(seen[0][place])), [1, 2], "{id}");
+        std::fs::read(file.unwrap_or_else(|| panic!("{id}: no saved game"))).unwrap()
+    }).into())
+}
+
+fn counts_on(name: &str, seen: &[Vec<u8>]) -> usize {
+    let place = seen[0].iter().zip(&seen[1]).position(|(a, b)| a != b).unwrap_or_else(|| panic!("{name}: it starts from the beginning"));
+    assert_eq!([1, 2].map(|i| seen[i][place].wrapping_sub(seen[0][place])), [1, 2], "{name}");
+    place
+}
+
+/// The same for the other consoles
+fn saves(id: &str) {
+    let home = tempfile::tempdir().unwrap();
+    let Some(seen) = three_starts(id, &small(id), home.path()) else { return };
+    counts_on(id, &seen);
     if id == "gbc" {
-        assert!(std::fs::read_dir(&saves).unwrap().flatten().any(|file| file.path().extension().is_some_and(|end| end == "rtc")), "the clock is lost");
+        assert!(std::fs::read_dir(home.path().join("saves")).unwrap().flatten().any(|file| file.path().extension().is_some_and(|end| end == "rtc")), "the clock is lost");
     }
+}
+
+/// The core only learns the kind of the card when the game uses it.
+#[test]
+fn game_boy_advance_flash() {
+    for (kind, at) in [("flash", 0), ("bank", 0x10000)] {
+        let home = tempfile::tempdir().unwrap();
+        let Some(seen) = three_starts("gba", &advance(kind), home.path()) else { return };
+        assert_eq!(counts_on(kind, &seen), at);
+    }
+}
+
+#[test]
+fn game_boy_advance_eeprom() {
+    let home = tempfile::tempdir().unwrap();
+    let Some(seen) = three_starts("gba", &advance("eeprom"), home.path()) else { return };
+    let zeros: Vec<u32> = seen.iter().map(|card| card[..8].iter().map(|byte| byte.count_zeros()).sum()).collect();
+    assert_eq!(zeros, [1, 2, 3]);
 }
 
 macro_rules! cards {

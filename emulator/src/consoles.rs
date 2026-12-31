@@ -31,6 +31,9 @@ const LANGUAGE: &str = "?"; // the one of Windows
 
 const MGBA: &[(&str, &str)] = &[("mgba_use_bios", "OFF"), ("mgba_skip_bios", "ON"), ("mgba_sgb_borders", "OFF"), ("mgba_gb_model", "Autodetect")];
 
+// Our build has none, see scripts/gearsystem. Games are told so and use the normal sound.
+const NO_FM: &[(&str, &str)] = &[("gearsystem_ym2413", "Disabled")];
+
 pub const CONSOLES: [Console; 9] = [
     Console {
         id: "ds", name: "Nintendo DS", ends: &["nds"], core: "melondsds_libretro.dll", buttons: 0xFFF, moved: &[], screen: None, card: 0,
@@ -46,8 +49,8 @@ pub const CONSOLES: [Console; 9] = [
     Console { id: "gb", name: "Game Boy", ends: &["gb"], core: "mgba_libretro.dll", options: MGBA, buttons: PAD, moved: &[], screen: Some((160, 144)), card: 0 },
     Console { id: "gbc", name: "Game Boy Color", ends: &["gbc"], core: "mgba_libretro.dll", options: MGBA, buttons: PAD, moved: &[], screen: Some((160, 144)), card: 0 },
     Console { id: "gba", name: "Game Boy Advance", ends: &["gba"], core: "mgba_libretro.dll", options: MGBA, buttons: PAD | SHOULDERS, moved: &[], screen: Some((240, 160)), card: 0 },
-    Console { id: "gg", name: "Game Gear", ends: &["gg"], core: "gearsystem_libretro.dll", options: &[], buttons: NO_SELECT, moved: &[], screen: Some((160, 144)), card: 0 },
-    Console { id: "sms", name: "Master System", ends: &["sms"], core: "gearsystem_libretro.dll", options: &[], buttons: NO_SELECT, moved: &[], screen: Some((256, 192)), card: 0 },
+    Console { id: "gg", name: "Game Gear", ends: &["gg"], core: "gearsystem_libretro.dll", options: NO_FM, buttons: NO_SELECT, moved: &[], screen: Some((160, 144)), card: 0 },
+    Console { id: "sms", name: "Master System", ends: &["sms"], core: "gearsystem_libretro.dll", options: NO_FM, buttons: NO_SELECT, moved: &[], screen: Some((256, 192)), card: 0 },
     Console {
         id: "nes", name: "NES", ends: &["nes"], core: "mesen_libretro.dll", buttons: PAD, moved: &[], screen: Some((256, 240)), card: 0,
         // Without this, A would be on B and B on Y.
