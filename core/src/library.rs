@@ -1,7 +1,7 @@
 //! Finds games and their titles. Files are only read, never changed.
 
 use crate::icons::{Icon, SIDE};
-use pocket_emulator::store::is_game;
+use pocket_emulator::consoles::{Console, HEAD};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -14,8 +14,9 @@ const MOST: usize = 2000;
 const PICTURE: u64 = 0x20; // place of the icon in the banner: 16 squares of 8 x 8 dots with 4 bits, then 16 colors
 const TITLE: u64 = 0x240; // place of the titles in the banner, each 0x100 bytes: Japanese, English, French, German, Italian, Spanish
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone)]
 pub struct Game {
+    pub console: &'static Console,
     /// Names this file as long as it stays where it is
     pub id: String,
     pub path: PathBuf,
@@ -29,7 +30,7 @@ pub struct Game {
 impl Game {
     /// `icon`: number of its icon on all sheets, starting with 1
     pub fn view(&self, icon: Option<usize>) -> Value {
-        json!({"id": self.id, "title": self.title, "more": some(&self.more), "maker": some(&self.maker), "icon": icon})
+        json!({"id": self.id, "console": self.console.id, "title": self.title, "more": some(&self.more), "maker": some(&self.maker), "icon": icon})
     }
 
     /// Title in one line
@@ -79,18 +80,25 @@ fn collect(place: &Path, depth: usize, files: &mut Vec<PathBuf>) {
         let inside = fs::read_dir(place).into_iter().flatten().flatten();
         // Links could lead back here.
         inside.filter(|entry| depth > 0 && entry.file_type().is_ok_and(|kind| !kind.is_symlink())).for_each(|entry| collect(&entry.path(), depth - 1, files));
-    } else if place.extension().is_some_and(|end| end.eq_ignore_ascii_case("nds")) {
+    } else if Console::of(place).is_some() {
         files.push(place.into());
     }
 }
 
-/// None if this is no DS game.
+/// None if this is no game.
 fn read(path: &Path, language: &str) -> Option<Game> {
     let mut file = File::open(path).ok()?;
-    let mut head = [0; 0x201];
+    let mut head = [0; HEAD];
     file.read_exact(&mut head).ok()?;
-    if !is_game(&head) {
+    let console = Console::of(path)?;
+    if !console.is_game(&head, file.metadata().ok()?.len()) {
         return None;
+    }
+    let id = path.to_string_lossy().to_lowercase().bytes().fold(0xCBF29CE484222325u64, |hash, byte| (hash ^ byte as u64).wrapping_mul(0x100000001B3));
+    let id = format!("{:08x}", (id ^ id >> 32) as u32);
+    let name = path.file_stem()?.to_string_lossy().into_owned();
+    if console.screen.is_some() { // only DS games have a title and a picture for people
+        return Some(Game { console, id, path: path.into(), title: name, more: String::new(), maker: String::new(), icon: None });
     }
     let banner = u32::from_le_bytes(head[0x68..0x6C].try_into().unwrap()) as u64;
     let mut title = |i: u64| {
@@ -105,13 +113,12 @@ fn read(path: &Path, language: &str) -> Option<Game> {
     let text = if banner == 0 { None } else { title(own).or_else(|| title(1)) }.unwrap_or_default();
     let mut lines: Vec<&str> = text.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
     let maker = if lines.len() > 1 { lines.pop().unwrap() } else { "" }.to_string();
-    let title = if lines.is_empty() { path.file_stem()?.to_string_lossy().into_owned() } else { lines.remove(0).into() };
+    let title = if lines.is_empty() { name } else { lines.remove(0).into() };
     let more = lines.join(" ");
     let mut picture = [0; 0x220];
     let has = banner > 0 && file.seek(SeekFrom::Start(banner + PICTURE)).is_ok() && file.read_exact(&mut picture).is_ok();
     let icon = has.then(|| icon(&picture)).flatten();
-    let id = path.to_string_lossy().to_lowercase().bytes().fold(0xCBF29CE484222325u64, |hash, byte| (hash ^ byte as u64).wrapping_mul(0x100000001B3));
-    Some(Game { id: format!("{:08x}", (id ^ id >> 32) as u32), path: path.into(), title, more, maker, icon })
+    Some(Game { console, id, path: path.into(), title, more, maker, icon })
 }
 
 /// None if there is nothing to see.
@@ -181,6 +188,19 @@ mod tests {
         let icon = Library::default().games(&places, "en").remove(0).icon.unwrap();
         let dots: Vec<usize> = (0..SIDE * SIDE).filter(|i| icon[i * 4 + 3] > 0).collect();
         assert_eq!((dots, &icon[(SIDE + 9) * 4..][..4]), (vec![SIDE + 9], &[255, 0, 255, 255][..]));
+    }
+
+    #[test]
+    fn games_of_all_consoles() {
+        let home = tempfile::tempdir().unwrap();
+        let mut nes = vec![0; 24592];
+        nes[..6].copy_from_slice(b"NES\x1A\x01\x01");
+        for (name, data) in [("Cave.nes", &nes[..]), ("Cut Off.nes", &nes[..9000]), ("Zoo (Europe).sms", &[1; 0x8000]), ("Tiny.pce", &[1; 0x100]), ("Fake.gba", &[1; 0x8000])] {
+            fs::write(home.path().join(name), data).unwrap();
+        }
+        let games = Library::default().games(&[home.path().to_path_buf()], "en");
+        let list: Vec<_> = games.iter().map(|game| (game.console.id, game.name())).collect();
+        assert_eq!(list, [("nes", "Cave".to_string()), ("sms", "Zoo (Europe)".to_string())]);
     }
 
     #[test]

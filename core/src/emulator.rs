@@ -14,7 +14,8 @@ const PATIENCE: Duration = Duration::from_secs(4); // for saving at the end
 
 pub enum News<'a> {
     Text(Value),
-    Picture(&'a [u8]),
+    /// Width, height and dots
+    Picture(usize, usize, &'a [u8]),
     /// The program is gone. Nothing comes after this.
     End,
 }
@@ -29,15 +30,17 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Emulator {
-    pub fn start(program: &Path, core: &Path, rom: &Path, saves: &Path, volume: u32, news: impl Fn(News) + Send + 'static) -> io::Result<Emulator> {
-        let mut child = Command::new(program).arg(core).arg(rom).arg(saves).arg(volume.to_string())
+    pub fn start(program: &Path, cores: &Path, rom: &Path, saves: &Path, volume: u32, news: impl Fn(News) + Send + 'static) -> io::Result<Emulator> {
+        let mut child = Command::new(program).arg(cores).arg(rom).arg(saves).arg(volume.to_string())
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(NO_WINDOW).spawn()?;
         let mut out = BufReader::new(child.stdout.take().expect("stdout"));
         let pipe = Mutex::new(child.stdin.take());
         std::thread::spawn(move || {
             while let Ok((kind, content)) = wire::read(&mut out) {
                 match kind {
-                    PICTURE => news(News::Picture(&content)),
+                    PICTURE => if let Some((width, height, dots)) = wire::picture(&content) {
+                        news(News::Picture(width, height, dots));
+                    },
                     TEXT => news(News::Text(serde_json::from_slice(&content).unwrap_or_default())),
                     _ => {}
                 }

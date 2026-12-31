@@ -66,7 +66,7 @@ impl World {
             wow.lua.load(include_str!("game.lua")).set_name("game.lua").exec().unwrap();
             (game, Arc::new(Mutex::new(wow)))
         }).collect();
-        let app = App::new(Paths { home: home.path().join("home"), emulator: emulator(), core: root().join("vendor/melondsds_libretro.dll"), games: home.path().join("free"), install: true, find: Vec::new }, || {});
+        let app = App::new(Paths { home: home.path().join("home"), emulator: emulator(), cores: root().join("vendor"), games: home.path().join("free"), install: true, find: Vec::new }, || {});
         app.add_places(games.iter().map(|game| root().join("roms").join(game)).collect()).unwrap();
         app.choose_wow(&wows[0].0).unwrap();
         app.connect_with(|folder| {
@@ -347,7 +347,7 @@ fn a_version_on_and_off() {
         std::fs::create_dir_all(folder(version)).unwrap();
         std::fs::write(folder(version).join(program), "").unwrap();
     }
-    let app = App::new(Paths { home: folder("home"), emulator: folder("x"), core: folder("x"), games: folder("x"), install: true, find: Vec::new }, || {});
+    let app = App::new(Paths { home: folder("home"), emulator: folder("x"), cores: folder("x"), games: folder("x"), install: true, find: Vec::new }, || {});
     app.connect_with(|_| Nothing);
     assert_eq!(app.view()["status"], "no_wow");
     assert!(app.choose_wow(tempfile::tempdir().unwrap().path()).is_err());
@@ -362,7 +362,7 @@ fn a_version_on_and_off() {
     app.set_version_with(&folder("_ptr_"), false, |_| Nothing).unwrap();
     assert_eq!(app.view()["status"], "no_version");
     // It is remembered.
-    let again = App::new(Paths { home: folder("home"), emulator: folder("x"), core: folder("x"), games: folder("x"), install: true, find: Vec::new }, || {});
+    let again = App::new(Paths { home: folder("home"), emulator: folder("x"), cores: folder("x"), games: folder("x"), install: true, find: Vec::new }, || {});
     again.connect_with(|_| Nothing);
     assert_eq!(again.view()["status"], "no_version");
 }

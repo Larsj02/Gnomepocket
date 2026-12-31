@@ -1,22 +1,24 @@
 //! Short texts as a picture, for moments in which the game has no other way to hear from us.
 
 use font8x8::{UnicodeFonts, BASIC_FONTS, LATIN_FONTS};
-use pocket_emulator::wire::{HEIGHT, WIDTH};
+use pocket_emulator::consoles::Console;
 
 const LINE: usize = 14;
 
-/// White letters on a dark ground, in the middle of the upper screen
-pub fn draw(text: &str) -> Vec<u8> {
-    let mut picture = [0x1C, 0x18, 0x16, 0].repeat(WIDTH * HEIGHT);
-    let lines = wrap(text, WIDTH / 8 - 2);
-    let top = (HEIGHT / 2 - (lines.len() * LINE).min(HEIGHT / 2)) / 2;
+/// White letters on a dark ground, in the middle of the screen, on the DS of the upper one. Returns width, height and dots.
+pub fn draw(console: &Console, text: &str) -> (usize, usize, Vec<u8>) {
+    let (width, height) = console.screen.unwrap_or((256, 384));
+    let room = if console.screen.is_some() { height } else { height / 2 };
+    let mut picture = [0x1C, 0x18, 0x16, 0].repeat(width * height);
+    let lines = wrap(text, width / 8 - 2);
+    let top = (room - (lines.len() * LINE).min(room)) / 2;
     for (row, line) in lines.iter().enumerate() {
-        let left = (WIDTH - line.chars().count() * 8) / 2;
+        let left = (width - line.chars().count() * 8) / 2;
         for (column, letter) in line.chars().enumerate() {
             let shape = BASIC_FONTS.get(letter).or_else(|| LATIN_FONTS.get(letter)).unwrap_or_default();
             for (y, bits) in shape.iter().enumerate() {
                 for x in (0..8).filter(|x| bits >> x & 1 == 1) {
-                    let at = ((top + row * LINE + y) * WIDTH + left + column * 8 + x) * 4;
+                    let at = ((top + row * LINE + y) * width + left + column * 8 + x) * 4;
                     if let Some(dot) = picture.get_mut(at..at + 3) {
                         dot.fill(230);
                     }
@@ -24,7 +26,7 @@ pub fn draw(text: &str) -> Vec<u8> {
             }
         }
     }
-    picture
+    (width, height, picture)
 }
 
 fn wrap(text: &str, width: usize) -> Vec<String> {
@@ -49,15 +51,18 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pocket_emulator::consoles::CONSOLES;
 
     #[test]
     fn letters_appear() {
-        let empty = draw("");
-        let text = draw("Das Spiel ist abgestürzt.\nWähle es neu aus.");
-        assert_eq!((empty.len(), text.len()), (WIDTH * HEIGHT * 4, WIDTH * HEIGHT * 4));
-        let dots = text.iter().zip(&empty).filter(|(a, b)| a != b).count() / 3;
-        assert!((300..3000).contains(&dots), "{dots}");
-        draw(&"wort ".repeat(3000)); // too long, but no crash
+        for console in &CONSOLES {
+            let (width, height, empty) = draw(console, "");
+            let (_, _, text) = draw(console, "Das Spiel ist abgestürzt.\n\nWähle es in der Liste neu aus.");
+            assert_eq!((empty.len(), text.len()), (width * height * 4, width * height * 4));
+            let dots = text.iter().zip(&empty).filter(|(a, b)| a != b).count() / 3;
+            assert!((300..3000).contains(&dots), "{dots}");
+            draw(console, &"wort ".repeat(3000)); // too long, but no crash
+        }
         assert_eq!(wrap("one two three", 7), ["one two", "three"]);
     }
 }

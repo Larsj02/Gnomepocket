@@ -3,7 +3,7 @@
 
 use pocket_core::app::{App, Paths};
 use pocket_core::updates::Updates;
-use pocket_core::{folder, FILE_NAME, NAME};
+use pocket_core::{folder, Console, FILE_NAME, NAME};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -149,7 +149,7 @@ fn main() {
             let files = std::env::current_exe()?.parent().expect("a folder").to_path_buf();
             let handle = app.handle().clone();
             let paths = Paths {
-                home: home(), emulator: files.join("pocket-emulator.exe"), core: files.join("melondsds_libretro.dll"), games: files.join("games"),
+                home: home(), emulator: files.join("pocket-emulator.exe"), cores: files.clone(), games: files.join("games"),
                 install: true, find: folder::find,
             };
             let core = App::new(paths, move || {
@@ -200,7 +200,7 @@ fn main() {
                 }
             }
             WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => {
-                let good = paths.iter().filter(|path| path.is_dir() || path.extension().is_some_and(|end| end.eq_ignore_ascii_case("nds")));
+                let good = paths.iter().filter(|path| path.is_dir() || Console::of(path).is_some());
                 let _ = window.state::<Arc<App>>().add_places(good.cloned().collect());
             }
             _ => {}

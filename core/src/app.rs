@@ -4,11 +4,10 @@ use crate::emulator::{Emulator, News};
 use crate::library::{Game, Library};
 use crate::settings::Settings;
 use crate::updates::Updates;
-use crate::{icons, notice, wow, ADDON, HINGE, ID, PROTOCOL};
+use crate::{icons, notice, picture, wow, ADDON, ID, PROTOCOL};
 use gnomelink::eye::{Eye, Screen};
 use gnomelink::{folder, Ask, Config, Link, Status};
-use pocket_emulator::core::language;
-use pocket_emulator::wire::{HEIGHT, WIDTH};
+use pocket_emulator::consoles::{language, Console, CONSOLES};
 use serde_json::{json, Value};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -37,7 +36,8 @@ pub struct Paths {
     /// Settings and saved games
     pub home: PathBuf,
     pub emulator: PathBuf,
-    pub core: PathBuf,
+    /// Folder with the cores of all consoles
+    pub cores: PathBuf,
     /// Free games that come with the app
     pub games: PathBuf,
     /// Put the addon into the game?
@@ -95,7 +95,7 @@ fn now() -> u64 {
 
 /// Reasons the emulator gives that the addon has words for
 fn known(why: &str) -> &'static str {
-    ["no_game", "encrypted", "unreadable", "no_place_to_save", "disk", "no_state", "other_version", "damaged"]
+    ["no_game", "no_emulator", "encrypted", "unreadable", "no_place_to_save", "disk", "no_state", "other_version", "damaged"]
         .into_iter().find(|known| *known == why).unwrap_or("crashed")
 }
 
@@ -182,7 +182,7 @@ impl App {
         let data = wow::data(game);
         icons::setup(&data)?;
         let app = Arc::downgrade(self); // the link belongs to the app, not the other way round
-        let config = Config::new(ID, ADDON, game).protocol(PROTOCOL).picture(WIDTH, HEIGHT + HINGE);
+        let config = Config::new(ID, ADDON, game).protocol(PROTOCOL).picture(picture::WIDTH, picture::HEIGHT);
         Link::with_eye(config, eye, move |ask| match app.upgrade() {
             Some(app) => app.answer(ask, &data),
             None => ask.fail("off"),
@@ -251,7 +251,7 @@ impl App {
         let result = match ask.name.as_str() {
             "list" => {
                 lock(&self.state).german = ask.data["locale"] == "deDE";
-                Ok(self.list(data))
+                Ok(self.list(data, ask.data["console"].as_str()))
             }
             "alive" => Ok(self.alive()),
             "start" => self.start(ask.data["id"].as_str().unwrap_or_default()),
@@ -270,12 +270,11 @@ impl App {
     }
 
     fn alive(&self) -> Value {
-        let playing = lock(&self.play).as_ref().map(|play| (play.game.id.clone(), play.game.name()));
+        let playing = lock(&self.play).as_ref().map(|play| playing(&play.game));
         let state = lock(&self.state);
-        json!({
-            "playing": playing.as_ref().map(|(id, _)| id), "title": playing.as_ref().map(|(_, title)| title),
-            "why": state.why, "volume": state.settings.volume,
-        })
+        let mut answer = playing.unwrap_or(json!({}));
+        (answer["why"], answer["volume"]) = (json!(state.why), json!(state.settings.volume));
+        answer
     }
 
     // ----------------------------------------------------------- Games
@@ -286,36 +285,46 @@ impl App {
         lock(&self.library).games(&places, language())
     }
 
-    fn list(&self, data: &Path) -> Value {
+    /// `console`: only its games
+    fn list(&self, data: &Path, console: Option<&str>) -> Value {
         const MOST: usize = 500; // must fit into one answer
         let mut games = self.games();
+        let has: Vec<_> = CONSOLES.iter().map(|console| console.id).filter(|id| games.iter().any(|game| game.console.id == *id)).collect();
+        games.retain(|game| console.is_none_or(|id| game.console.id == id));
         games.truncate(MOST);
         let played = lock(&self.state).settings.played.clone();
         // The sheets follow the titles, so they stay the same when something was played.
-        let all: Vec<_> = games.iter().map(|game| game.icon.as_ref()).collect();
+        let all: Vec<_> = games.iter().filter(|game| game.icon.is_some()).map(|game| game.icon.as_ref()).collect();
         let sheets = icons::show(data, &all).unwrap_or_default();
-        let mut views: Vec<_> = games.iter().enumerate()
-            .map(|(i, game)| (played.get(&game.id).copied().unwrap_or(0), game.view(game.icon.as_ref().filter(|_| !sheets.is_empty()).map(|_| i + 1)))).collect();
+        let mut icons = 1..;
+        let mut views: Vec<_> = games.iter()
+            .map(|game| (played.get(&game.id).copied().unwrap_or(0), game.view(game.icon.as_ref().filter(|_| !sheets.is_empty()).and_then(|_| icons.next())))).collect();
         views.sort_by_key(|(played, _)| std::cmp::Reverse(*played)); // keeps the order of the titles
         let mut answer = self.alive();
         answer["games"] = views.into_iter().map(|(_, view)| view).collect();
         answer["icons"] = json!(sheets);
+        answer["consoles"] = json!(has);
         answer["places"] = json!(lock(&self.state).settings.places.len());
         answer
     }
 
-    /// Shows both screens, with the hinge between them, in every WoW that is open.
-    fn show(&self, picture: &[u8]) {
-        let (upper, lower) = picture.split_at(picture.len() / 2);
-        let picture = [upper, &[0; WIDTH * HINGE * 4], lower].concat();
+    /// Shows a picture in every WoW that is open.
+    fn show(&self, console: &Console, width: usize, height: usize, dots: &[u8]) {
+        let Some(picture) = picture::lay(console, width, height, dots) else { return };
         self.links().iter().filter(|link| runs(link)).for_each(|link| link.picture(&picture));
+    }
+
+    fn say(&self, console: &Console, text: &str) {
+        let (width, height, dots) = notice::draw(console, text);
+        self.show(console, width, height, &dots);
     }
 
     fn start(self: &Arc<Self>, id: &str) -> Result<Value, &'static str> {
         let _one = lock(&self.starting);
         let game = self.games().into_iter().find(|game| game.id == id).ok_or("unreadable")?;
         self.stop();
-        self.show(&notice::draw("..."));
+        let console = game.console;
+        self.say(console, "...");
         let volume = {
             let mut state = lock(&self.state);
             (state.why, state.stats) = (None, Value::Null);
@@ -323,10 +332,10 @@ impl App {
         };
         let (send, answers) = mpsc::channel();
         let (app, own) = (Arc::downgrade(self), game.id.clone());
-        let emulator = Emulator::start(&self.paths.emulator, &self.paths.core, &game.path, &self.paths.home.join("saves"), volume, move |news| {
+        let emulator = Emulator::start(&self.paths.emulator, &self.paths.cores, &game.path, &self.paths.home.join("saves"), volume, move |news| {
             let Some(app) = app.upgrade() else { return };
             match news {
-                News::Picture(picture) => app.show(picture),
+                News::Picture(width, height, dots) => app.show(console, width, height, dots),
                 News::Text(text) if text["is"] == "stats" => {
                     let silent = |stats: &Value| stats["sound"] == false;
                     let changed = {
@@ -363,7 +372,8 @@ impl App {
                 Err(RecvTimeoutError::Disconnected) => return Err("crashed"),
             }
         };
-        let title = game.name();
+        let mut answer = playing(&game);
+        answer["state"] = state;
         *lock(&self.play) = Some(Play { game, emulator, answers, running: None, input: (0, None) });
         {
             let mut state = lock(&self.state);
@@ -371,21 +381,18 @@ impl App {
             let _ = state.settings.save(&self.paths.home);
         }
         (self.changed)();
-        Ok(json!({"playing": id, "title": title, "state": state}))
+        Ok(answer)
     }
 
     /// The emulator is gone although nobody has stopped it.
     fn ended(&self, id: &str) {
-        let play = lock(&self.play).take_if(|play| play.game.id == id);
-        if play.is_none() {
-            return;
-        }
+        let Some(play) = lock(&self.play).take_if(|play| play.game.id == id) else { return };
         let german = {
             let mut state = lock(&self.state);
             state.why = Some("crashed");
             state.german
         };
-        self.show(&notice::draw(if german { "Das Spiel ist abgestürzt.\n\nWähle es in der Liste neu aus." } else { "The game has crashed.\n\nChoose it from the list again." }));
+        self.say(play.game.console, if german { "Das Spiel ist abgestürzt.\n\nWähle es in der Liste neu aus." } else { "The game has crashed.\n\nChoose it from the list again." });
         (self.changed)();
     }
 
@@ -588,6 +595,11 @@ impl App {
             play.emulator.kill();
         }
     }
+}
+
+/// What the addon must know about the running game. `wide` and `high`: size of the picture on a console with one screen
+fn playing(game: &Game) -> Value {
+    json!({"playing": game.id, "title": game.name(), "console": game.console.id, "wide": game.console.screen.map(|(wide, _)| wide), "high": game.console.screen.map(|(_, high)| high)})
 }
 
 /// Is this WoW open?

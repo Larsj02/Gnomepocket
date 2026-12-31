@@ -43,7 +43,7 @@ fn updates(server: &str, keys: &minisign::KeyPair) -> (Updates, Installed) {
 fn a_newer_version_is_installed() {
     let home = tempfile::tempdir().unwrap();
     let folder = |name: &str| home.path().join(name);
-    let app = App::new(Paths { home: folder("home"), emulator: folder("x"), core: folder("x"), games: folder("x"), install: false, find: Vec::new }, || {});
+    let app = App::new(Paths { home: folder("home"), emulator: folder("x"), cores: folder("x"), games: folder("x"), install: false, find: Vec::new }, || {});
     let keys = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
 
     let (same, _) = updates(&server("0.1.0", &keys, "app 0.1.0"), &keys);
@@ -68,7 +68,7 @@ fn a_newer_version_is_installed() {
 fn it_goes_on_without_the_server() {
     let home = tempfile::tempdir().unwrap();
     let path = home.path().join("x");
-    let app = App::new(Paths { home: path.clone(), emulator: path.clone(), core: path.clone(), games: path, install: false, find: Vec::new }, || {});
+    let app = App::new(Paths { home: path.clone(), emulator: path.clone(), cores: path.clone(), games: path, install: false, find: Vec::new }, || {});
     let keys = minisign::KeyPair::generate_unencrypted_keypair().unwrap();
     let (gone, _) = updates("http://127.0.0.1:1", &keys);
     assert!(app.look_for_update(&gone).is_err());
