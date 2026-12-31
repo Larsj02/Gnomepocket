@@ -1,4 +1,4 @@
--- What the two screens show when they don't show the game: a title above, a list or a message below.
+-- What the two screens show when they don't show the game: a title above, a list or a message below. With one screen there is no title.
 local _, ns = ...
 local L = ns.L
 
@@ -14,6 +14,7 @@ local MOST_ROWS = 5
 
 local upper, lower, list, message, title, veil
 local folder
+local one, high = false, ns.HEIGHT -- only one screen, and the height of the lower one
 local games = {}
 local open -- "games", "menu", "keys", "tour", "message" or nil
 
@@ -51,7 +52,7 @@ local function Open(what)
     list:SetShown(what == "games" or what == "menu" or what == "keys" or what == "tour")
     message:SetShown(what == "message")
     if what ~= "keys" then -- they leave it as it was
-        title:SetShown(what == "games" or what == "message" or what == "tour")
+        title:SetShown(not one and (what == "games" or what == "message" or what == "tour"))
     end
     if what then
         veil:Hide()
@@ -65,10 +66,11 @@ end
 
 -- ------------------------------------------------------- Upper screen
 
-local function Icon(texture, number)
+local function Icon(texture, number, console)
     local file = number and games.icons and games.icons[math.floor((number - 1) / (SHEET * SHEET)) + 1]
     if not file then -- not every game has one
-        texture:SetTexture(ns.ART .. "Mark", nil, nil, "TRILINEAR")
+        local form = console and console.form
+        texture:SetTexture(ns.ART .. (form == "upright" and "Upright" or form == "wide" and "Wide" or "Mark"), nil, nil, "TRILINEAR")
         texture:SetTexCoord(0, 1, 0, 1)
     else
         local place = (number - 1) % (SHEET * SHEET)
@@ -79,8 +81,8 @@ local function Icon(texture, number)
 end
 
 ---@param plain boolean? Without an icon, with room for a longer text
-local function Title(name, more, icon, plain)
-    Icon(title.icon, icon)
+local function Title(name, more, icon, plain, console)
+    Icon(title.icon, icon, console)
     title.icon:SetShown(not plain)
     local top = plain and -26 or -108
     title.name:SetPoint("TOPLEFT", EDGE, top)
@@ -109,9 +111,22 @@ end
 ---@param both boolean? Also over the lower screen
 function Panels.Veil(text, both)
     veil:SetShown(text ~= nil)
-    veil.below:SetShown(text ~= nil and both or false)
+    veil.below:SetShown(text ~= nil and both and not one or false)
     if text then
         veil.text:SetText(text)
+    end
+end
+
+---The device has changed.
+---@param single boolean Only one screen, the lower one
+function Panels.Use(single, height)
+    one, high = single, height
+    veil:SetParent(one and lower or upper)
+    veil:SetAllPoints(one and lower or upper)
+    veil:SetFrameLevel(lower:GetFrameLevel() + 4)
+    title:SetShown(title:IsShown() and not one)
+    if open and open ~= "message" then
+        Panels.Update()
     end
 end
 
@@ -162,7 +177,7 @@ local function Draw()
     local count = #list.items
     list.first = math.max(0, math.min(list.first, count - list.rows))
     local top = list.search:IsShown() and SEARCH or 0
-    local height = (ns.HEIGHT - top) / list.rows
+    local height = (high - top) / list.rows
     for place, row in ipairs(list.row) do
         local item = place <= list.rows and Item(place) or nil
         row:SetShown(item ~= nil)
@@ -182,7 +197,7 @@ local function Draw()
             row.line:SetShown(place < list.rows and not dark)
             local left = EDGE
             if open == "games" then
-                Icon(row.icon, item.icon)
+                Icon(row.icon, item.icon, item.console)
                 row.icon:SetShown(item.id ~= nil)
                 left = EDGE + 32 + 9
             else
@@ -203,13 +218,13 @@ local function Draw()
     list.empty:SetShown(count == 0)
     list.bar:SetShown(count > list.rows)
     if count > list.rows then
-        local room = ns.HEIGHT - top - 8
+        local room = high - top - 8
         list.bar:SetHeight(math.max(12, room * list.rows / count))
         list.bar:SetPoint("TOPRIGHT", -2.5, -top - 4 - (room - list.bar:GetHeight()) * list.first / (count - list.rows))
     end
     local item = list.items[list.chosen]
     if open == "games" then
-        Title(item and item.text or ns.NAME, item and (item.more or item.maker), item and item.icon)
+        Title(item and item.text or ns.NAME, item and (item.more or item.maker), item and item.icon, nil, item and item.console)
     end
 end
 
@@ -386,24 +401,30 @@ end
 -- -------------------------------------------------------------- Games
 
 ---@param answer table? New list from the app
-function Panels.Games(answer)
+---@param all fun()? If it only has the games of one console: shows all of them
+function Panels.Games(answer, all)
     if answer then
         games = answer.games
         games.icons, games.places = answer.icons, answer.places
+        games.all = all
     end
     local words, items = list.search:GetText():lower(), {}
+    if games.all then
+        items[1] = { text = L.ALL, click = games.all }
+    end
     for _, game in ipairs(games) do
-        if #games < SEARCH_FROM or ((game.title .. " " .. (game.more or "") .. " " .. (game.maker or "")):lower():find(words, 1, true)) then
-            items[#items + 1] = { id = game.id, text = game.title, more = game.more, maker = game.maker, icon = game.icon, wide = true, click = function()
+        local console = ns.Console(game.console) or ns.CONSOLES[1]
+        if #games < SEARCH_FROM or ((game.title .. " " .. (game.more or "") .. " " .. (game.maker or "") .. " " .. console.name):lower():find(words, 1, true)) then
+            items[#items + 1] = { id = game.id, text = game.title, more = game.more or console.face and console.name or nil, maker = game.maker, console = console, icon = game.icon, wide = true, click = function()
                 list.search:ClearFocus()
                 Panels.start(game)
             end }
         end
     end
-    if games.places == 0 then
+    if games.places == 0 and not games.all then
         items[#items + 1] = { text = L.OWN, more = L.OWN_MORE, wide = true }
     end
-    Fill("games", items, 4, 1)
+    Fill("games", items, 4, games.all and items[2] and 2 or 1)
 end
 
 ---@param items table Rows: { text, more = string or fun(), value = fun(), on = fun(), percent = fun(), slide = fun(percent), colors = fun(number), click = fun() }
@@ -411,7 +432,7 @@ end
 function Panels.Menu(items, alone)
     Fill("menu", items, 5)
     Title(ns.NAME)
-    title:SetShown(alone)
+    title:SetShown(alone and not one)
 end
 
 ---A page of the introduction
@@ -423,7 +444,7 @@ end
 
 ---Something in the menu has changed.
 function Panels.Update()
-    if open == "menu" or open == "keys" or open == "tour" then
+    if open and open ~= "message" then
         Draw()
     end
 end
@@ -444,7 +465,7 @@ end
 function Panels.Opener()
     return { text = L.TOGGLE, value = function()
         if waiting == OPENER then
-            return taken and L.TAKEN:format(L["B" .. taken]) or L.PRESS
+            return taken and L.TAKEN:format(ns.ButtonName(ns.Device.console, taken) or L["B" .. taken]) or L.PRESS
         end
         return ns.db.toggle and GetBindingText(ns.db.toggle) or L.NONE
     end, more = function() -- the key may have done something else until now
@@ -458,11 +479,14 @@ end
 function Panels.Keys(back)
     local items = { { text = L.BACK, click = back }, Panels.Opener() }
     for _, i in ipairs({ 5, 6, 7, 8, 9, 1, 10, 2, 11, 12, 4, 3 }) do
-        items[#items + 1] = { text = L["B" .. i], value = function()
-            return waiting == i and L.PRESS or GetBindingText(ns.db.keys[i])
-        end, click = function()
-            Wait(i)
-        end }
+        local name = ns.ButtonName(ns.Device.console, i)
+        if name then
+            items[#items + 1] = { text = name, value = function()
+                return waiting == i and L.PRESS or GetBindingText(ns.db.keys[i])
+            end, click = function()
+                Wait(i)
+            end }
+        end
     end
     items[#items + 1] = { text = L.DEFAULTS, click = function()
         for i, key in ipairs(ns.KEYS) do

@@ -10,9 +10,12 @@ local ALIVE = 20 -- seconds between two questions whether everything is well
 local NOTE = 4 -- seconds that a message stays
 local SIZES = { 0.5, 0.7, 0.93 } -- part of the height of the screen that small, medium and large may take
 
-local window, view, note
+local window, view, note, upper, lower
 local link
 local playing -- title of the running game
+local game -- the last answer about it: console, and size of its picture
+local only -- the console whose games are to be seen, nil for all
+local wanted = false -- show the list, even if a game runs
 local paused -- text that says why the game waits, or nil
 local eager = false -- take the keyboard as soon as the game is there
 local flying = false
@@ -44,6 +47,35 @@ local function KeyboardChanged()
     end
 end
 
+local Place
+
+---Becomes another device, if it isn't yet.
+local function Use(console, wide, high)
+    if Device.console == console and Device.wide == wide and Device.high == high then
+        return
+    end
+    Device.wide, Device.high = wide, high
+    Device.Use(console, wide, high)
+    Panels.Use(Device.one, Device.form.high)
+    note:ClearAllPoints()
+    note:SetPoint("BOTTOMLEFT", Device.one and lower or upper)
+    note:SetPoint("BOTTOMRIGHT", Device.one and lower or upper)
+    if wide then
+        view:SetPart(wide, high, true)
+    else
+        view:SetPart(ns.WIDTH, 2 * ns.HEIGHT + ns.HINGE)
+    end
+    if window:IsShown() then
+        Place()
+    end
+end
+
+local function UseOfGame()
+    local console = ns.Console(game.console) or ns.CONSOLES[1]
+    ns.db.console = console.id
+    Use(console, game.wide, game.high)
+end
+
 ---@param why string? nil: go on
 local function Pause(why)
     paused = why
@@ -55,6 +87,7 @@ local function Pause(why)
 end
 
 local function ToPicture()
+    UseOfGame()
     paused = nil
     Panels.Hide()
     Update()
@@ -73,6 +106,7 @@ local function Take(answer)
         volume, volumeSent = answer.volume, answer.volume
     end
     playing = answer.playing and answer.title or nil
+    game = playing and answer or nil
     alive = 0
     if answer.why == "disk" then
         Say(ns.Reason("disk"))
@@ -91,30 +125,46 @@ local function Failed(reason)
 end
 
 local function AskForGames(done)
-    link:Ask("list", { locale = GetLocale() }, function(answer)
+    local console = only
+    link:Ask("list", { locale = GetLocale(), console = console and console.id }, function(answer)
+        if console ~= only then
+            return -- the player has chosen another one meanwhile
+        end
         Take(answer)
+        ns.db.consoles = answer.consoles or ns.db.consoles
         done(answer)
         Update()
     end, Failed)
 end
 
+local function ShowGames(answer)
+    Panels.Games(answer, only and function()
+        ns.Choose()
+    end)
+end
+
 function Connect()
+    if only then
+        ns.db.console = only.id
+        Use(only)
+    end
     Panels.Message(L.CONNECTING)
     Update()
     link:Event(COLOR, ns.db.color)
     AskForGames(function(answer)
-        if not playing then
-            Panels.Games(answer)
+        if not playing or wanted then
+            ShowGames(answer)
             if wantMenu then
                 Menu()
             end
         else
+            UseOfGame()
             Panels.Hide()
             if eager and not (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()) then
                 Input.Take()
             end
         end
-        eager, wantMenu = false, false
+        eager, wantMenu, wanted = false, false, false
     end)
 end
 
@@ -135,21 +185,24 @@ local function Games()
         return Back()
     end
     Input.Release()
+    if only then
+        return ns.Choose()
+    end
     Panels.Games()
     Update()
     AskForGames(function(answer) -- there may be new ones
         if Panels.Which() == "games" then
-            Panels.Games(answer)
+            ShowGames(answer)
         end
     end)
 end
 
-local function Start(game)
+local function Start(chosen)
     Panels.Message(L.STARTING)
     playing = nil
     Update()
-    link:Ask("start", { id = game.id }, function(answer)
-        playing, alive = answer.title, 0
+    link:Ask("start", { id = chosen.id }, function(answer)
+        playing, game, alive = answer.title, answer, 0
         ToPicture()
     end, function(reason)
         if reason == "no_app" then
@@ -187,13 +240,17 @@ local function Pixel()
     return 768 / height
 end
 
--- How many real pixels a dot has: whole or half steps, others look uneven.
+local function Whole(number)
+    return math.abs(number - math.floor(number + 0.5)) < 0.001
+end
+
+-- How many real pixels a unit has. A dot of the game gets whole or half steps, others look uneven.
 local function Dots()
     local width, height = GetPhysicalScreenSize()
     if ns.db.dots then -- the player has pulled the corner
-        return math.max(0.5, math.min(ns.db.dots, width / Device.WIDTH, height / Device.HEIGHT))
+        return math.max(0.5 / Device.UNIT, math.min(ns.db.dots, width / Device.WIDTH, height / Device.HEIGHT))
     end
-    return math.max(0.5, math.floor(SIZES[ns.db.size] * height / Device.HEIGHT * 2) / 2)
+    return math.max(0.5, math.floor(SIZES[ns.db.size] * height / Device.WEIGHT * Device.UNIT * 2) / 2) / Device.UNIT
 end
 
 -- The picture is only sharp if its corner lies on a whole pixel. The place is remembered in pixels, so that it fits every size.
@@ -210,12 +267,12 @@ local function Straighten()
     window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", db.x / dots, -db.y / dots)
 end
 
-local function Place()
+function Place()
     local db = ns.db
     db.size = SIZES[db.size] and db.size or 2
     local dots = Dots()
     window:SetScale(Pixel() * dots)
-    view:SetFilter(dots % 1 == 0 and "NEAREST" or "LINEAR")
+    view:SetFilter(Device.sharp and Whole(dots * Device.UNIT) and "NEAREST" or "LINEAR")
     window:ClearAllPoints()
     if db.x then
         window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", db.x / dots, -db.y / dots)
@@ -248,8 +305,8 @@ local function Pull()
     local width, height = Device.WIDTH, Device.HEIGHT
     x, y = x - sizing.x - sizing.left, y - sizing.y - sizing.top
     local dots = (x * width + y * height) / (width * width + height * height)
-    local whole = math.floor(dots + 0.5)
-    dots = math.abs(dots - whole) < 0.05 and whole or math.floor(dots * 100 + 0.5) / 100 -- whole steps are the sharp ones
+    local whole = math.floor(dots * Device.UNIT + 0.5) / Device.UNIT
+    dots = whole > 0 and math.abs(dots - whole) < 0.05 and whole or math.floor(dots * 100 + 0.5) / 100 -- whole steps are the sharp ones
     if dots ~= ns.db.dots then
         ns.db.dots, ns.db.x, ns.db.y = dots, sizing.left, sizing.top
         ns.db.dots = Dots()
@@ -291,6 +348,7 @@ end
 local PAGES = 4
 
 local function Tour(page)
+    Use(ns.CONSOLES[1]) -- it needs both screens
     Input.Release()
     note:Hide()
     Device.Point(page == 3 and "close" or page == 4 and "menu" or nil)
@@ -399,10 +457,10 @@ local function Tick(elapsed)
     local running = Running()
     local down, x, y = Input.Pen()
     local buttons = running and Input.Buttons() or 0
-    down = down and running
+    down = down and running and not Device.one
     link:SetState((running and PLAY or 0) + (down and PEN or 0), buttons, down and x or 0, down and y or 0)
     Device.Light(Input.Buttons())
-    Device.Hover(window)
+    Device.Hover()
     if sizing then
         Pull()
     end
@@ -443,7 +501,8 @@ local function Create()
         window:StopMovingOrSizing()
         Straighten()
     end)
-    local upper, lower, picture = Device.Create(window, {
+    local picture
+    upper, lower, picture = Device.Create(window, {
         games = Games, menu = MenuButton,
         close = function()
             ns.Toggle()
@@ -460,8 +519,6 @@ local function Create()
     view = link:Screen(picture, { width = ns.WIDTH, height = 2 * ns.HEIGHT + ns.HINGE, rate = RATE })
 
     note = CreateFrame("Frame", nil, window)
-    note:SetPoint("BOTTOMLEFT", upper)
-    note:SetPoint("BOTTOMRIGHT", upper)
     note:SetHeight(21)
     note:SetFrameLevel(window:GetFrameLevel() + 40)
     note:Hide()
@@ -480,6 +537,7 @@ local function Create()
         end
         return Running()
     end, KeyboardChanged)
+    Use(ns.Console(ns.db.console))
 
     window:SetScript("OnUpdate", function(_, elapsed)
         Tick(elapsed)
@@ -510,15 +568,32 @@ local function Create()
     end)
 end
 
+---Shows the games of one console on its device. A running game waits until another one starts.
+---@param console table? nil: all games
+function ns.Choose(console)
+    only, wanted = console, true
+    if not window or not window:IsShown() then
+        return ns.Toggle()
+    end
+    Input.Release()
+    if Panels.Which() ~= "tour" then
+        Connect()
+    end
+end
+
 ---@param key boolean? By the key of the player: then a running game gets the keyboard at once.
 function ns.Toggle(key)
     if not window then
         Create()
     end
     if window:IsShown() then
+        only, wanted = nil, false
         ns.Fold.Play(window, true, function() end)
         window:Hide()
     else
+        if only then
+            Use(only) -- so that the right one opens
+        end
         eager = eager or key == true and not InCombatLockdown()
         window:SetAlpha(0) -- it is there and connects while the device still opens
         window:Show()
@@ -577,8 +652,14 @@ local function Command(text)
         if window then
             Place()
         end
+    elseif ns.Console(text) then
+        ns.Choose(ns.Console(text))
     else
-        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. ns.NAME .. ":|r " .. L.HELP)
+        local all = {}
+        for i, console in ipairs(ns.CONSOLES) do
+            all[i] = console.id
+        end
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. ns.NAME .. ":|r " .. L.HELP:format(table.concat(all, ", ")))
     end
 end
 

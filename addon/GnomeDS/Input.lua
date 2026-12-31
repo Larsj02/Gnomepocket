@@ -26,7 +26,7 @@ function Input.Touch(button)
     touched = button
 end
 
----@return boolean down, number x, number y On the lower screen, in its pixels
+---@return boolean down, number x, number y On the lower screen of the DS, in its pixels
 function Input.Pen()
     if not pen then
         return false, 0, 0

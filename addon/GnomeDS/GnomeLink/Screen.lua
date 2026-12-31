@@ -34,8 +34,9 @@ function Link:Screen(frame, options)
     local screen = setmetatable({
         link = self,
         files = math.max(FEWEST, math.ceil(RING / (w * h * 4))),
-        right = width / w,
-        bottom = height / h,
+        w = w,
+        h = h,
+        corners = { 0, 0, 0, height / h, width / w, 0, width / w, height / h }, -- upper left, lower left, upper right, lower right
         rate = options.rate or 72, -- a bit more than 60, so that hardly any picture is missed
         filter = options.filter or "NEAREST",
         slots = {}, -- textures
@@ -90,6 +91,23 @@ function Screen:SetFilter(filter)
     self.filter = filter
 end
 
+---Show only a part of the pictures, from their upper left corner on, for programs with pictures of different sizes.
+---@param width number Of what the player sees
+---@param height number
+---@param turned boolean? The program has swapped x and y, so that a wide picture fits into high files.
+function Screen:SetPart(width, height, turned)
+    local w, h = self.w, self.h
+    if turned then
+        self.corners = { 0, 0, height / w, 0, 0, width / h, height / w, width / h }
+    else
+        self.corners = { 0, 0, 0, height / h, width / w, 0, width / w, height / h }
+    end
+    if self.frame:IsShown() then -- what is there or on its way still has the old corners
+        self:Stop()
+        self:Start()
+    end
+end
+
 ---@return table stats Sums since the start: asked, shown, stale, lost, dropped, and loading in seconds
 function Screen:Stats()
     return self.stats
@@ -110,7 +128,7 @@ local function Ask(screen, slot, now)
     screen.link.picture = saved.picture
     slot:SetTexture(nil)
     slot:SetTexture(("%sp%04d.tga"):format(screen.link.folder, saved.picture % files + 1), "CLAMP", "CLAMP", screen.filter)
-    slot:SetTexCoord(0, screen.right, 0, screen.bottom)
+    slot:SetTexCoord(unpack(screen.corners))
     slot:SetDrawLayer("ARTWORK", 0)
     slot:Show() -- hidden pictures may not load
     screen.stats.asked = screen.stats.asked + 1

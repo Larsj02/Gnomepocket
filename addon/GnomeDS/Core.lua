@@ -2,7 +2,7 @@
 local addon, ns = ...
 
 ns.NAME = "Gnome Pocket" -- the public name, in the app it is in core/src/lib.rs
-ns.ID, ns.PROTOCOL = "GDS1", 1 -- the same in the app
+ns.ID, ns.PROTOCOL = "GDS1", 2 -- the same in the app
 ns.WIDTH, ns.HEIGHT, ns.HINGE = 256, 192, 64 -- one screen, and the dots between the two, the same in the app
 ns.ART = "Interface\\AddOns\\" .. addon .. "\\Art\\"
 
@@ -25,19 +25,20 @@ local EN = {
     T2 = "How to play", T2_MORE = "%s are the direction buttons, %s and %s are A and B. On the lower screen the mouse is the pen. Esc gives the keyboard back to WoW.",
     T3 = "Put it away", T3_MORE = "The arrow at the top right does that, and your game waits. Take it out again at the minimap or with a key of your own. Drag the lower right corner to change the size.",
     T4 = "The menu", T4_MORE = "The button at the lower left has save states, volume, keys and all the rest. These two are there as well:",
+    ALL = "All games", OTHER = "Right-click for the other consoles",
     BACK = "Back", DEFAULTS = "Defaults", AGAIN = "Try again",
     PAUSED = "Paused", LANDED = "You have landed", GO_ON = "Click to go on",
     CONNECTING = "Connecting to the app ...", STARTING = "Starting ...", SAVED = "State saved.", LOADED = "State loaded.",
     KEYBOARD = "The game has your keyboard. Esc gives it back.", CLICK = "Click the picture to play.",
     PRESS = "Press a key ...",
     OWN = "Your own games", OWN_MORE = "Choose their folder in the app on your PC.", NOT_FOUND = "Nothing found.",
-    HELP = "/pocket opens and closes the window. /pocket reset puts it back in the middle.",
+    HELP = "/pocket opens and closes the window. /pocket reset puts it back in the middle. With a console it shows the games of it: %s.",
     B1 = "B", B2 = "Y", B3 = "Select", B4 = "Start", B5 = "Up", B6 = "Down", B7 = "Left", B8 = "Right", B9 = "A", B10 = "X", B11 = "L", B12 = "R",
     -- Reasons
     no_app = "The app isn't answering. Start " .. ns.NAME .. " on your PC and keep the top left corner of the game free.",
     slow = "The app takes too long. Please try again.", damaged = "That was damaged on the way. Please try again.",
     crashed = "The game has crashed. Choose it from the list again.", no_emulator = "The app is incomplete. Please install it again.",
-    no_game = "This file is not a DS game.", unreadable = "The app can't find or read this file.",
+    no_game = "This file is damaged, or it is not a game for this console.", unreadable = "The app can't find or read this file.",
     encrypted = "This copy is encrypted and can't be played. Copy your card again with a tool that decrypts it.",
     no_place_to_save = "The app can't create its folder for saved games.", disk = "Saving didn't work. Is the disk full?",
     no_state = "There is no saved state for this game yet.", other_version = "This state is from another version of the emulator.",
@@ -54,18 +55,19 @@ local DE = {
     T2 = "So spielst du", T2_MORE = "%s sind das Steuerkreuz, %s und %s sind A und B. Auf dem unteren Bildschirm ist die Maus der Stift. Esc gibt WoW die Tastatur zurück.",
     T3 = "Wegstecken", T3_MORE = "Das macht der Pfeil oben rechts, dein Spiel wartet solange. Raus holst du es an der Minikarte oder mit einer eigenen Taste. An der Ecke unten rechts ziehst du es größer.",
     T4 = "Das Menü", T4_MORE = "Unter dem Knopf links unten findest du Spielstände, Lautstärke, Tasten und alles andere. Auch diese beiden:",
+    ALL = "Alle Spiele", OTHER = "Rechtsklick für die anderen Konsolen",
     BACK = "Zurück", DEFAULTS = "Vorgabe", AGAIN = "Nochmal versuchen",
     PAUSED = "Pause", LANDED = "Du bist gelandet", GO_ON = "Klick, um weiterzuspielen",
     CONNECTING = "Verbinde mit der App ...", STARTING = "Startet ...", SAVED = "Stand gesichert.", LOADED = "Stand geladen.",
     KEYBOARD = "Das Spiel hat deine Tastatur. Esc gibt sie zurück.", CLICK = "Klick ins Bild, um zu spielen.",
     PRESS = "Drück eine Taste ...",
     OWN = "Deine eigenen Spiele", OWN_MORE = "Wähle ihren Ordner in der App auf deinem PC.", NOT_FOUND = "Nichts gefunden.",
-    HELP = "/pocket öffnet und schließt das Fenster. /pocket reset setzt es zurück in die Mitte.",
+    HELP = "/pocket öffnet und schließt das Fenster. /pocket reset setzt es zurück in die Mitte. Mit einer Konsole zeigt es deren Spiele: %s.",
     B5 = "Hoch", B6 = "Runter", B7 = "Links", B8 = "Rechts",
     no_app = "Die App antwortet nicht. Starte " .. ns.NAME .. " auf deinem PC und lass die Ecke oben links im Spiel frei.",
     slow = "Die App braucht zu lange. Bitte versuch es nochmal.", damaged = "Das kam beschädigt an. Bitte versuch es nochmal.",
     crashed = "Das Spiel ist abgestürzt. Wähle es in der Liste neu aus.", no_emulator = "Die App ist unvollständig. Bitte installiere sie neu.",
-    no_game = "Diese Datei ist kein DS-Spiel.", unreadable = "Die App findet diese Datei nicht oder kann sie nicht lesen.",
+    no_game = "Diese Datei ist beschädigt oder kein Spiel für diese Konsole.", unreadable = "Die App findet diese Datei nicht oder kann sie nicht lesen.",
     encrypted = "Diese Kopie ist verschlüsselt und läuft nicht. Kopiere deine Karte neu mit einem Programm, das sie entschlüsselt.",
     no_place_to_save = "Die App kann ihren Ordner für Spielstände nicht anlegen.", disk = "Das Speichern hat nicht geklappt. Ist die Festplatte voll?",
     no_state = "Für dieses Spiel gibt es noch keinen gesicherten Stand.", other_version = "Dieser Stand ist von einer anderen Version des Emulators.",
@@ -116,5 +118,7 @@ function ns.Settings()
     end
     db.color = db.color or 1
     db.size = db.size or 2
+    db.console = ns.Console(db.console) and db.console or "ds" -- the device that comes without a game
+    db.consoles = db.consoles or { "ds" } -- those with games, as far as the app has told
     return db
 end

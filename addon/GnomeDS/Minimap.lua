@@ -21,6 +21,30 @@ local function Follow()
     Place()
 end
 
+-- All consoles that the player has games for
+local function Choose(owner)
+    MenuUtil.CreateContextMenu(owner, function(_, menu)
+        menu:CreateTitle(ns.NAME)
+        for _, id in ipairs(ns.db.consoles) do
+            local console = ns.Console(id)
+            if console then
+                menu:CreateButton(console.name, function()
+                    ns.Choose(console)
+                end)
+            end
+        end
+    end)
+end
+
+local function Click(owner, which)
+    if which == "RightButton" then
+        GameTooltip:Hide()
+        Choose(owner)
+    else
+        ns.Toggle()
+    end
+end
+
 local function Create()
     button = CreateFrame("Button", "GnomepocketMinimapButton", Minimap)
     button:SetSize(SIZE, SIZE)
@@ -48,12 +72,14 @@ local function Create()
     button:SetScript("OnDragStop", function()
         button:SetScript("OnUpdate", nil)
     end)
-    button:SetScript("OnClick", function()
-        ns.Toggle()
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:SetScript("OnClick", function(_, which)
+        Click(button, which)
     end)
     button:SetScript("OnEnter", function()
         GameTooltip:SetOwner(button, "ANCHOR_LEFT")
         GameTooltip:SetText(ns.NAME .. (ns.db.toggle and " (" .. GetBindingText(ns.db.toggle) .. ")" or ""), 1, 1, 1)
+        GameTooltip:AddLine(ns.L.OTHER)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function()
@@ -82,6 +108,6 @@ function Button.Center()
 end
 
 ---For the addon menu at the minimap, see the TOC file
-function _G.Gnomepocket_Toggle()
-    ns.Toggle()
+function _G.Gnomepocket_Toggle(_, which)
+    Click(UIParent, which)
 end

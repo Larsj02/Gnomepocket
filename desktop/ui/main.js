@@ -77,7 +77,7 @@ function versions(all) {
 async function count(all) {
   if (!all.length) return ($("games-note").textContent = "Delve is included. Add the folder with your own.");
   const games = await invoke("count");
-  $("games-note").textContent = games === 0 ? "No DS games in there. They are files that end with .nds." : games === 1 ? "1 game" : `${games} games`;
+  $("games-note").textContent = games === 0 ? "No games in there. They are files that end with .nds, .gb, .gbc, .gba, .gg, .sms, .nes, .md, .gen or .pce." : games === 1 ? "1 game" : `${games} games`;
 }
 
 function problem(text) {

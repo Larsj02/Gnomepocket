@@ -136,3 +136,21 @@ function everything() local out = {} for _, f in ipairs(all) do out[#out + 1] = 
 function corner() -- the area that changes the size
   for _, f in ipairs(all) do if f.w == 25 and f.h == 19.5 then return f end end
 end
+function M.GetParent(s) return s.parent end
+function M.SetParent(s, parent) s.parent = parent end
+function M.SetTexCoord(s, ...) s.corners = { ... } end
+MenuUtil = { CreateContextMenu = function(_, fill)
+  menu = {}
+  local root = { CreateTitle = function() end, CreateButton = function(_, name, act) menu[#menu + 1] = { name = name, act = act } end }
+  fill(nil, root)
+end }
+function pick(name) for _, entry in ipairs(menu) do if entry.name == name then return entry.act() end end error("not in the menu: " .. name) end
+function shown_corners() -- of the picture in front
+  local best
+  for _, f in ipairs(all) do for _, t in ipairs(f.pieces or {}) do
+    if t.picture and (t.layer or 0) > 1 and t:IsVisible() and (not best or t.layer > best.layer) then best = t end
+  end end
+  return best and best.corners or {}
+end
+local piece = M.CreateTexture
+function M.CreateTexture(s) local t = piece(s) s.pieces = s.pieces or {} s.pieces[#s.pieces + 1] = t return t end

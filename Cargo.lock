@@ -1614,7 +1614,7 @@ dependencies = [
 
 [[package]]
 name = "gnomepocket"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "pocket-core",
  "serde_json",
@@ -3286,7 +3286,7 @@ dependencies = [
 
 [[package]]
 name = "pocket-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "font8x8",
@@ -3301,7 +3301,7 @@ dependencies = [
 
 [[package]]
 name = "pocket-emulator"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cpal",
  "flate2",

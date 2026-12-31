@@ -2,6 +2,8 @@
 
 #[path = "../../../GnomeLink/rust/tests/common/mod.rs"]
 mod common;
+#[path = "../../emulator/tests/common/small.rs"]
+mod small;
 use common::Wow;
 use gnomelink::eye::{Eye, Game};
 use pocket_core::app::{App, Paths};
@@ -80,7 +82,7 @@ impl World {
         for (game, wow) in &wows {
             let wow = wow.lock().unwrap();
             let ns = wow.addon(ADDON);
-            for file in ["Core.lua", "Input.lua", "Device.lua", "Fold.lua", "Panels.lua", "Window.lua", "Minimap.lua"] {
+            for file in ["Core.lua", "Consoles.lua", "Input.lua", "Device.lua", "Fold.lua", "Panels.lua", "Window.lua", "Minimap.lua"] {
                 let code = std::fs::read(game.join("Interface").join("AddOns").join(ADDON).join(file)).unwrap();
                 wow.lua.load(code).set_name(format!("@{file}")).call::<()>((ADDON, &ns)).unwrap();
             }
@@ -225,6 +227,114 @@ fn keys_fight_closing_and_states() {
     world.run("choose('')");
     world.sees("The game has your keyboard", 10.0);
     assert!(world.home.path().join("home/settings.json").exists());
+}
+
+/// From the DS to every other console and back, on the devices with one screen
+type Size = (usize, usize);
+
+#[test]
+fn handhelds() {
+    consoles(&[("gb", "libbet.gb", "upright", (160, 144)), ("gbc", "ucity.gbc", "upright", (160, 144)), ("gba", "240p.gba", "wide", (240, 160)), ("gg", "waternet.gg", "wide", (160, 144))]);
+}
+
+#[test]
+fn consoles_for_the_television() {
+    consoles(&[("sms", "gridrider.sms", "wide", (256, 192)), ("nes", "thwaite.nes", "wide", (256, 240)), ("md", "breakout.md", "wide", (320, 240)), ("pce", "small.pce", "wide", (352, 240))]);
+}
+
+fn consoles(games: &[(&str, &str, &str, Size)]) {
+    let files: Vec<_> = games.iter().map(|game| game.1).filter(|file| *file != "small.pce").chain([DELVE]).collect();
+    let Some(world) = World::new(&files) else { return };
+    let free = world.home.path().join("free");
+    std::fs::create_dir_all(&free).unwrap();
+    if games.iter().any(|game| game.0 == "pce") {
+        std::fs::write(free.join("small.pce"), small::small("pce")).unwrap();
+    }
+    let list = |world: &World| assert!(world.until(5.0, || !world.get::<String>("titles()").is_empty()), "no list");
+    let size = "GnomepocketWindow.w .. ' ' .. GnomepocketWindow.h";
+    let fold: String = {
+        world.run("SlashCmdList.GNOMEPOCKET('')");
+        list(&world);
+        world.run("choose('Delve')");
+        world.sees("The game has your keyboard", 10.0);
+        world.play(1.0);
+        assert!(world.moving(1.0) > 5);
+        world.get(size)
+    };
+    let mut seen = Vec::new();
+    for (i, (id, file, form, (wide, high))) in games.iter().copied().enumerate() {
+        // In turn over the menu at the minimap and over the chat
+        if i % 2 == 0 {
+            world.run("GnomepocketMinimapButton.scripts.OnClick(GnomepocketMinimapButton, 'RightButton')");
+            assert_eq!(world.get::<usize>("#menu"), games.len() + 1, "{id}");
+            world.run(&format!("pick(({{ gb = 'Game Boy', gba = 'Game Boy Advance', sms = 'Master System', md = 'Mega Drive' }}).{id})"));
+        } else {
+            world.run(&format!("SlashCmdList.GNOMEPOCKET('{id}')"));
+        }
+        let title = file.split('.').next().unwrap();
+        assert!(world.until(5.0, || world.get::<String>("titles()") == format!("All games;{title}")), "{id}: {}", world.get::<String>("titles()"));
+        let device: String = world.get(size);
+        assert_ne!(device, fold, "{id}");
+        assert_eq!(device == "324 500", form == "upright", "{id}: {device}");
+        assert!(world.app().view()["playing"].is_string(), "the game before waits");
+        world.run(&format!("choose('{title}')"));
+        world.sees("The game has your keyboard", 10.0);
+        assert_eq!(world.get::<String>(size), device, "{id}");
+        world.play(2.0);
+        // The picture lies on its side in the files, and only the part with it is shown.
+        let raw = || world.wow.lock().unwrap().grab(0, 100, 256, 448, Some((0, 100)));
+        let before = raw();
+        assert!(before.iter().any(|byte| *byte > 60), "{id}: dark");
+        let outside = before.chunks(4).enumerate().filter(|(at, dot)| (at / 256 >= wide || at % 256 >= high) && dot[..3] != [0; 3]).count();
+        assert_eq!(outside, 0, "{id}: something beside the picture");
+        let corners: Vec<f32> = world.get("shown_corners()");
+        assert_eq!(corners, [0.0, 0.0, high as f32 / 256.0, 0.0, 0.0, wide as f32 / 512.0, high as f32 / 256.0, wide as f32 / 512.0], "{id}");
+        let mut most = 0;
+        for key in ["K", "ENTER", "S", "L"] {
+            world.run(&format!("key('{key}', true)"));
+            world.play(0.3);
+            most = most.max(different(&before, &raw()));
+            world.run(&format!("key('{key}', false)"));
+            world.play(0.7);
+            most = most.max(different(&before, &raw()));
+        }
+        assert!(most > 100, "{id}: the keys do nothing, {most}");
+        assert!(!seen.contains(&before), "{id}: still the picture of the last one");
+        seen.push(before);
+        world.run("click('Menu') click('Save state')");
+        world.sees("State saved.", 5.0);
+        world.run("click('Menu') click('Load state')");
+        world.sees("State loaded.", 5.0);
+        // The keys page only has the buttons of this console.
+        world.run("click('Menu') choose('Keys') wheel(-20)");
+        assert_eq!(world.get::<String>("titles()").contains("Select"), ["gb", "gbc", "gba", "nes", "pce"].contains(&id), "{id}");
+        world.run("click('Menu') click('Menu')");
+        // Away and out again: the same device, and the game goes on.
+        if i == 0 || i == 2 {
+            world.run("SlashCmdList.GNOMEPOCKET('')");
+            world.play(1.0);
+            world.run("SlashCmdList.GNOMEPOCKET('')");
+            world.play(1.5);
+            assert_eq!((world.get::<String>(size), world.get::<String>("titles()")), (device, String::new()), "{id}");
+        }
+    }
+    // Back to the DS over the list of all games
+    world.run("click('Games')");
+    world.play(1.0);
+    assert!(world.until(5.0, || world.get::<String>("titles()").split(';').count() == 4), "{}", world.get::<String>("titles()"));
+    world.run("wheel(-20)");
+    let last: String = world.get("titles()");
+    world.run(if last.contains("Delve") { "choose('Delve')" } else { "wheel(20) choose('Delve')" });
+    world.sees("The game has your keyboard", 10.0);
+    assert_eq!(world.get::<String>(size), fold);
+    world.play(1.0);
+    assert!(world.moving(1.0) > 5);
+    // The introduction needs both screens, also on another device.
+    world.run("SlashCmdList.GNOMEPOCKET('gb')");
+    list(&world);
+    world.run("click('Menu') wheel(-20) choose('Introduction')");
+    world.sees("Welcome", 0.1);
+    assert_eq!(world.get::<String>(size), fold);
 }
 
 #[test]

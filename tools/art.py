@@ -15,7 +15,10 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 ART, ADDON, ICONS, UI, SITE = ROOT / "art", ROOT / "addon/GnomeDS/Art", ROOT / "desktop/src-tauri/icons", ROOT / "desktop/ui", ROOT / "site"
-MARKS = {"Mark.blp": ("em", 128), "Map.blp": ("map", 128), "Round.blp": ("round", 64), "Arrow.blp": ("arrow", 64), "Grip.blp": ("grip", 64)}
+MARKS = {"Mark.blp": ("em", 128), "Map.blp": ("map", 128), "Round.blp": ("round", 64), "Arrow.blp": ("arrow", 64), "Grip.blp": ("grip", 64),
+         "Key.blp": ("key", 64), "Pill.blp": ("pill", 64), "Upright.blp": ("upright", 128), "Wide.blp": ("wide", 128)}
+FOLD = (840 / (256 / 0.61), [(81.83, 22.55, 256, 192), (81.83, 278.55, 256, 192)], 8.4)    # pixels in a unit, screens in units as in Device.lua, their corners
+SINGLE = {"Upright": (1024, (2, [(34, 30, 256, 230.4)], 8.75)), "Wide": (512, (2, [(106, 26, 256, 192)], 8.75))}    # height of the picture
 BROWSERS = [Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"), Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")]
 
 
@@ -105,14 +108,14 @@ def blp(picture, name):
     (ADDON / name).write_bytes(head + bytes(1024) + b"".join(levels))
 
 
-def device(white, black):
+def device(white, black, unit, screens, corner):
     """Splits the device into the part that gets the color of the case and the rest, which lies over it."""
-    unit = 840 / (256 / 0.61)
-    hole = Image.new("L", (1024 * 4, 1024 * 4), 255)
-    for top in (22.55, 278.55):
-        box = [round(v * unit * 4) for v in (81.83, top, 81.83 + 256, top + 192)]
-        ImageDraw.Draw(hole).rounded_rectangle([box[0], box[1], box[2] - 1, box[3] - 1], 0.8 * 8.4 * 4, fill=0)
-    hole = np.asarray(hole, dtype=np.float64).reshape(1024, 4, 1024, 4).mean((1, 3))[..., None] / 255
+    size = white.shape[0]
+    hole = Image.new("L", (1024 * 4, size * 4), 255)
+    for left, top, width, height in screens:
+        box = [round(v * unit * 4) for v in (left, top, left + width, top + height)]
+        ImageDraw.Draw(hole).rounded_rectangle([box[0], box[1], box[2] - 1, box[3] - 1], 0.8 * corner * 4, fill=0)
+    hole = np.asarray(hole, dtype=np.float64).reshape(size, 4, 1024, 4).mean((1, 3))[..., None] / 255
     white, black = white * hole, black * hole
     case = np.clip((white - black)[..., :3].mean(2), 0, 1)
     over = black.copy()
@@ -146,14 +149,21 @@ def main():
     for place in (ADDON, SITE):
         place.mkdir(parents=True, exist_ok=True)
     pages = [("device.html#white", 1024, 1024), ("device.html#black", 1024, 1024), *[(f"marks.html#{name}", size, size) for name, size in MARKS.values()], ("device.html#lid", 1024, 512)]
+    pages += [(f"single.html#{name.lower()}-{color}", 1024, height) for name, (height, _) in SINGLE.items() for color in ("white", "black")]
     sizes = [16, 20, 24, 32, 40, 48, 64, 256, 512]
     pages += [(f"marks.html#{'tiny' if size < 32 else 'em'}", size, size) for size in sizes]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp, ThreadPoolExecutor(4) as pool:
         shots = list(pool.map(lambda page: shoot(*page, Path(temp)), pages))
-    under, over = device(*shots[:2])
+    under, over = device(*shots[:2], *FOLD)
+    singles = shots[3 + len(MARKS):][:2 * len(SINGLE)]
+    looks = {"Case": (under, over)}
+    for i, (name, (_, places)) in enumerate(SINGLE.items()):
+        looks[name] = device(*singles[2 * i:2 * i + 2], *places)
+        blp(looks[name][0], f"{name}Case.blp")
+        blp(looks[name][1], f"{name}Device.blp")
     for name, picture in [("Case.blp", under), ("Device.blp", over), *zip((*MARKS, "Lid.blp"), shots[2:])]:
         blp(picture, name)
-    icons = {size: Image.fromarray(straight(shot)) for size, shot in zip(sizes, shots[3 + len(MARKS):])}
+    icons = {size: Image.fromarray(straight(shot)) for size, shot in zip(sizes, shots[3 + len(MARKS) + len(singles):])}
     icons[512].save(ICONS / "icon.png")
     icons[256].save(ICONS / "128x128@2x.png")
     icons[256].resize((128, 128), Image.LANCZOS).save(ICONS / "128x128.png")
