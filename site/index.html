@@ -41,6 +41,9 @@ h2{font-size:clamp(28px,4.4vw,42px)}p{max-width:58ch}svg{display:block}
 .qa{border-top:2px solid var(--ink)}.qa div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4px 40px;padding:16px 0;border-bottom:1px solid var(--line)}.qa dt{font-weight:650}@media(max-width:600px){.qa div{grid-template-columns:1fr}}
 .foot{margin-top:26px;font-size:14px;color:var(--mid)}
 .by{background:var(--c);color:var(--on);padding-block:clamp(44px,6vw,80px)}.by p{margin:10px 0 24px;font-size:19px}
+.clip{align-items:center;padding-block:clamp(52px,8vw,110px) 0}.clip p{margin:14px 0 0;color:var(--mid)}.clip video{display:block;width:100%;height:auto;border-radius:10px;background:#17181b}
+.all{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(28px,4vw,52px) clamp(14px,3vw,40px);align-items:end;margin-top:clamp(28px,4vw,52px)!important}.all figure{margin:0;grid-column:span 2}.all .up{grid-column:span 1}.all img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 16px #0000002e)}.all figcaption{margin-top:16px;font-weight:650}
+@media(max-width:760px){.all figure{grid-column:span 4}.all .up{grid-column:span 2}}
 a{color:inherit}a:focus-visible{outline:3px solid #0a62d0;outline-offset:4px;border-radius:3px}.hero a:focus-visible,.by a:focus-visible{outline-color:#fff}.dl:hover{background:#ffffffe0}.nav a{text-underline-offset:4px}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -50,7 +53,18 @@ a{color:inherit}a:focus-visible{outline:3px solid #0a62d0;outline-offset:4px;bor
 <symbol id="cross" viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16"/></symbol></defs></svg>
 <header class="hero w"><nav class="nav"><svg aria-hidden="true" style="--case:var(--on);--lcd:var(--c);--pad:var(--c)"><use href="#em"/></svg>Gnome Pocket<a href="https://github.com/Larsj02/Gnomepocket">Source code</a></nav>
 <div class="lay"><div><h1>Built for flight paths.</h1><p>Play your own games for the Nintendo DS, Game Boy, NES, Mega Drive and more in a window in World of Warcraft.</p><a class="dl" href="https://gnomepocket.functions.hybridlogic.tech/get">Download for Windows</a><small>Free and open source, made by <a href="https://hybridlogic.tech">HybridLogic</a></small></div><div class="dev" role="img" aria-label="A red handheld with the game Delve on both screens"><div class="half a"><i class="spk"></i><div class="scr"><div class="pic"></div></div><i class="spk"></i><svg class="off"><use href="#cross"/></svg></div><div class="hinge"><i></i><i></i><i></i></div><div class="half z"><div class="pad"></div><div class="scr"><div class="pic"></div></div><div class="but"><b>X</b><b>A</b><b>B</b><b>Y</b></div><div class="cmd le"><span><i></i>Games</span><span><i></i>Menu</span></div><div class="cmd"><span>Start<i></i></span><span>Select<i></i></span></div></div></div></div></header>
-<main><div class="w sec"><ol class="man"><li><b>Install the app.</b>Then restart WoW once.</li><li><b>Choose your folder.</b>The one with copies of games you own.</li><li><b>Type /pocket.</b>The keyboard plays, the mouse is the pen.</li></ol></div>
+<main><div class="w"><div class="lay clip"><div><h2>Right inside World of Warcraft.</h2><p>Drag the device where you like it, change its size and color, or put it away.</p></div>
+<video id="clip" src="play.mp4" poster="play.webp" width="1040" height="768" autoplay muted loop playsinline controls aria-label="Three free games on two devices in World of Warcraft"></video></div></div>
+<div class="w sec" style="padding-bottom:0"><h2>Nine consoles, one window.</h2><p>Right-click the button at the minimap and choose. Every console has its own buttons.</p>
+<div class="all"><figure class=up><img src="gb.webp" width="648" height="1000" loading="lazy" alt="Game Boy with the game Libbet"><figcaption>Game Boy</figcaption></figure>
+<figure class=up><img src="gbc.webp" width="648" height="1000" loading="lazy" alt="Game Boy Color with the game µCity"><figcaption>Game Boy Color</figcaption></figure>
+<figure><img src="gba.webp" width="936" height="500" loading="lazy" alt="Game Boy Advance with the game 160p Test Suite"><figcaption>Game Boy Advance</figcaption></figure>
+<figure><img src="gg.webp" width="936" height="500" loading="lazy" alt="Game Gear with the game Waternet"><figcaption>Game Gear</figcaption></figure>
+<figure><img src="sms.webp" width="936" height="500" loading="lazy" alt="Master System with the game GridRider"><figcaption>Master System</figcaption></figure>
+<figure><img src="nes.webp" width="936" height="500" loading="lazy" alt="NES with the game Thwaite"><figcaption>NES</figcaption></figure>
+<figure><img src="md.webp" width="936" height="500" loading="lazy" alt="Mega Drive with the game Breakout"><figcaption>Mega Drive</figcaption></figure></div>
+<p style="margin-top:36px">The Nintendo DS is the one at the top. PC Engine is there too, but experimental: we have not tested it with a full game yet.</p></div>
+<div class="w sec"><ol class="man"><li><b>Install the app.</b>Then restart WoW once.</li><li><b>Choose your folder.</b>The one with copies of games you own.</li><li><b>Type /pocket.</b>The keyboard plays. On the DS the mouse is the pen.</li></ol></div>
 <div class="w" style="padding-bottom:clamp(52px,8vw,110px)"><dl class="qa">
     <div><dt>Is this allowed?</dt><dd>Blizzard has not approved it. You use it at your own risk.</dd></div>
     <div><dt>Which versions of WoW?</dt><dd>Retail, Forever and all kinds of Classic, with the same saved games.</dd></div>
@@ -59,6 +73,7 @@ a{color:inherit}a:focus-visible{outline:3px solid #0a62d0;outline-offset:4px;bor
     <div><dt>Does the app have to stay open?</dt><dd>Yes. It runs the game, WoW only shows it.</dd></div>
     <div><dt>The app doesn’t find the addon?</dt><dd>Turn off HDR and color filters, and keep the top left corner of WoW free.</dd></div>
     <div><dt>What does it send?</dt><dd>Only the question for the newest version.</dd></div></dl>
-<p class="foot">The game in the picture is <a href="https://github.com/pandymic/delve-nds">Delve</a> by Michal Pandyra, free under the MIT license. It comes with the app. Not affiliated with Nintendo, Sega, NEC or Blizzard Entertainment.</p></div></main>
+<p class="foot">All games in the pictures are free: <a href="https://github.com/pandymic/delve-nds">Delve</a> by Michal Pandyra (MIT), which comes with the app, <a href="https://github.com/pinobatch/libbet">Libbet</a> (zlib), <a href="https://github.com/pinobatch/240p-test-mini">160p Test Suite</a> (GPL) and <a href="https://github.com/pinobatch/thwaite-nes">Thwaite</a> (GPL) by Damian Yerrick, <a href="https://github.com/AntonioND/ucity">µCity</a> by AntonioND (GPL, pictures CC BY-SA 4.0), <a href="https://github.com/joyrider3774/waternet">Waternet</a> by Willems Davy (MIT), <a href="https://github.com/DanielMerchan/sms-gridrider">GridRider</a> by RetroCodeCats (MIT) and <a href="https://github.com/monteslu/retro-homebrew-games">Breakout</a> by Luis Montes (MIT). Not affiliated with Nintendo, Sega, NEC or Blizzard Entertainment.</p></div></main>
 <footer class="by w"><div><h2>Made by HybridLogic</h2><p>We also build websites, customer portals and automation for businesses.</p><a class="dl" href="https://hybridlogic.tech">Visit hybridlogic.tech</a></div></footer>
+<script>if(matchMedia("(prefers-reduced-motion:reduce)").matches){const v=document.getElementById("clip");v.autoplay=false;v.pause()}</script>
 </body></html>

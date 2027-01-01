@@ -17,7 +17,7 @@ at your own risk. It never touches the process of the game and never presses key
 | Game Gear, Master System | `.gg` `.sms` | `gg` `sms` | [Gearsystem](https://github.com/drhelius/Gearsystem/tree/c7053efaeaa5194eabb02404ff03d4c109a2bfd1), GPL-3.0, [without its FM chip](scripts/gearsystem) |
 | NES | `.nes` | `nes` | [Mesen](https://github.com/libretro/Mesen/tree/db07fcfce6), GPL-3.0 |
 | Mega Drive | `.md` `.gen` | `md` | [BlastEm](https://github.com/libretro/blastem/tree/efdf9c9018), GPL-3.0 |
-| PC Engine, only cards | `.pce` | `pce` | [Geargrafx](https://github.com/drhelius/Geargrafx/tree/cf270bb), GPL-3.0 |
+| PC Engine, only cards, experimental: not tested with a full game yet | `.pce` | `pce` | [Geargrafx](https://github.com/drhelius/Geargrafx/tree/cf270bb), GPL-3.0 |
 
 On the DS the mouse is the pen. W A S D are the direction buttons, L and K are A and B, I and J are X and Y, Q and E are the shoulder buttons,
 Enter is Start, Backspace is Select. On the Mega Drive J, K and L are A, B and C, and Q, I and E are X, Y and Z. All keys can be changed under Menu, Keys. Esc gives the keyboard back to WoW. When a fight starts, the device puts itself away and the game waits.
